@@ -19,3 +19,22 @@ Tool documentation lives in `docs/tools/<area>.md` (developer topics in `docs/de
 ## Credentials
 
 `credentials.yml` in the repo root holds real Smartschool credentials for local testing (`--credentials credentials.yml`, see `.mcp.json`). It is git-ignored. Never read, print, log or commit its contents. Keep live logins to a minimum: repeated failed logins can lock the account.
+
+## Workflow
+
+Read by the global `/work-issues` skill and its per-issue workers.
+
+- Integration branch: `main`.
+- Gates, as CI runs them: `dart format --output=none --set-exit-if-changed .`,
+  `dart analyze`, `dart run tool/check_version.dart`, `dart test`, and
+  `npx --yes @anthropic-ai/mcpb@2.1.2 validate manifest.json` when
+  `manifest.json` changes.
+- A worker never runs the live test (`SMARTSCHOOL_LIVE_CREDENTIALS=... dart test test/live_test.dart`):
+  it logs in to the real account, and failed logins can lock it.
+
+### Parallel
+
+- max-lanes: 3
+- Setup (new lane, and every batch): `dart pub get`. Nothing is copied into a
+  lane; `credentials.yml` stays in the main checkout on purpose.
+- Isolation: no network, credentials or shared ports in the default suite.
