@@ -112,13 +112,17 @@ enum _Field {
 
   /// Whether this field of [element] has [value] already, as the library
   /// compares it before it sends a change (and sends nothing when it has):
-  /// the name as it is, without the white space around it; an info as HTML,
-  /// so `<br>` is `<br />` ([samePlannerInfo], #222); the goals in any
-  /// order.
+  /// the name as it is, without the white space around it; an info as HTML
+  /// with the library's own comparison, so `<br>` is `<br />`
+  /// ([PlannerService.sameInfo], dartschool#250; #222, #223); the goals in
+  /// any order.
   bool has(PlannedElementDetail element, Object value) => switch (this) {
     name => (element.name ?? '').trim() == value,
-    publicInfo => samePlannerInfo(element.publicInfo, value as String),
-    privateInfo => samePlannerInfo(element.privateInfo, value as String),
+    publicInfo => PlannerService.sameInfo(element.publicInfo, value as String),
+    privateInfo => PlannerService.sameInfo(
+      element.privateInfo,
+      value as String,
+    ),
     goals => sameGoals(
       element.goals ?? const [],
       value as List<LearningGoalRef>,

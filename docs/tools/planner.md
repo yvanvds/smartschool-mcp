@@ -266,9 +266,8 @@ compares an info as HTML (since flutter_smartschool 0.4.1): the same text
 and markup, written another way (`<br>` and `<br />`, `&quot;` and `"`), is
 the same info. The result says "already had the value given" (or "Nothing
 to change") exactly when the library sent nothing: `_Field.has` compares an
-info the same way, with `samePlannerInfo` in `planner_writes.dart`, a copy
-of the library's private comparison (#222) until the library exposes it
-(dartschool#250, #223). The goals
+info with the library's own comparison, `PlannerService.sameInfo` (public
+since flutter_smartschool 0.4.8, dartschool#250; #222, #223). The goals
 are checked with the goal selector (at `GoalLocation.plannerLessonContent`)
 before any change is sent, and the answer names them, as
 `read_planned_element` does, when they were among the changes; goals for an
