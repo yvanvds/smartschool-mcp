@@ -183,6 +183,13 @@ String _refused(SmartschoolPlannerWriteRefusedError error) {
     PlannerWriteRefusalReason.unknownLessonCluster =>
       '$lead: you have no lesson cluster with the id given (any more) in '
           'your year plans in Lesfiches.',
+    PlannerWriteRefusalReason.sharedMeeting =>
+      '$lead: $the reaches others than you, such as participants or other '
+          'organisers, and this server does not change what reaches others. '
+          'Change it in Smartschool itself.',
+    PlannerWriteRefusalReason.recurring =>
+      '$lead: $the repeats, and this server does not change a repeating '
+          'appointment. Change it in Smartschool itself.',
     null => '$lead. The technical details are in the server log.',
   };
 }
