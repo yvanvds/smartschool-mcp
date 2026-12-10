@@ -173,10 +173,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_smartschool
-      sha256: "6913216b8d2e76161faa0c2d3df17822452dba1456d0457d8fe54ed525f78532"
+      sha256: "15f330a7acbc48457a17fe3c891a0c9ba69b24531abf52a1cc6d6eb3131a91f8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.6"
+    version: "0.4.8"
   frontend_server_client:
     dependency: transitive
     description:

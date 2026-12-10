@@ -750,6 +750,25 @@ void main() {
         );
       });
 
+      test('an appointment that reaches others or repeats, flutter_smartschool '
+          '0.4.8: changed in Smartschool itself', () {
+        final meeting = element(type: 'planned-meetings', name: 'Overleg');
+        const summary =
+            'meeting "Overleg" on Friday 2026-11-20 13:00–13:50 (6A1, '
+            'informatica)';
+        expect(
+          refused(PlannerWriteRefusalReason.sharedMeeting, element: meeting),
+          '$lead: the $summary reaches others than you, such as participants '
+          'or other organisers, and this server does not change what reaches '
+          'others. Change it in Smartschool itself.',
+        );
+        expect(
+          refused(PlannerWriteRefusalReason.recurring, element: meeting),
+          '$lead: the $summary repeats, and this server does not change a '
+          'repeating appointment. Change it in Smartschool itself.',
+        );
+      });
+
       test('without a reason (an error made without one): the details are '
           'in the log', () {
         expect(
