@@ -100,22 +100,31 @@ const _legacyFormats = {
 };
 const _newExtensions = {'Word': 'docx', 'Excel': 'xlsx', 'PowerPoint': 'pptx'};
 
+/// Reads the content of a file as text or as an image for Claude, as
+/// [readDocumentNow] does.
+typedef DocumentReader =
+    DocumentContent Function(Uint8List bytes, {String? name, int maxChars});
+
 /// Reads [bytes], the content of a file called [name], as text or as an
 /// image for Claude; see [readDocumentNow].
 ///
 /// Runs in a separate isolate, so the server keeps answering other calls
 /// meanwhile, and gives up after [timeout] (the isolate is stopped).
+///
+/// [read] is what runs in that isolate; only tests pass another one (one
+/// that never finishes, for the timeout).
 Future<DocumentContent> readDocument(
   Uint8List bytes, {
   String? name,
   int maxChars = defaultMaxDocumentChars,
   Duration timeout = documentReadTimeout,
+  DocumentReader read = readDocumentNow,
 }) async {
   final port = ReceivePort();
   try {
     final isolate = await Isolate.spawn(
       _readInIsolate,
-      (port.sendPort, bytes, name, maxChars),
+      (port.sendPort, bytes, name, maxChars, read),
       onError: port.sendPort,
       onExit: port.sendPort,
       debugName: 'readDocument',
@@ -141,12 +150,14 @@ Future<DocumentContent> readDocument(
   }
 }
 
-void _readInIsolate((SendPort, Uint8List, String?, int) message) {
-  final (port, bytes, name, maxChars) = message;
+void _readInIsolate(
+  (SendPort, Uint8List, String?, int, DocumentReader) message,
+) {
+  final (port, bytes, name, maxChars, read) = message;
   // stdout carries the MCP protocol; a stray print from a dependency must go
   // to stderr, as in the main isolate.
   final content = runZoned(
-    () => readDocumentNow(bytes, name: name, maxChars: maxChars),
+    () => read(bytes, name: name, maxChars: maxChars),
     zoneSpecification: ZoneSpecification(
       print: (self, parent, zone, line) => stderr.writeln(line),
     ),
