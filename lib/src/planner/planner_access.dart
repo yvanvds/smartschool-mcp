@@ -208,6 +208,8 @@ const _capabilityVerb = {
   'canUserRename': 'rename',
   'canUserChangePublicInfo': 'change the public info of',
   'canUserChangePrivateInfo': 'change the private info of',
+  'canUserReschedule': 'move',
+  'canUserChangeLocations': 'change the rooms and places of',
   'canUserTrash': 'trash',
   'canUserDelete': 'delete',
   'canUserSaveInSourceModule': 'save as a lesfiche',

@@ -3,18 +3,23 @@ import 'package:flutter_smartschool/flutter_smartschool.dart';
 
 import '../goals/goals.dart';
 import '../log.dart';
+import '../messages/message_filter.dart';
 import '../problems.dart';
 import '../session.dart';
 import '../tools/server_tool.dart';
+import '../uploads/local_files.dart';
 import 'planner_access.dart';
 import 'planner_format.dart';
 
 // Changing the user's own planner, shared by the planner tools that write
 // (`plan_lesson`, `plan_lesfiche`, `edit_planned_element`, `clear_lesson`,
-// `plan_assignment`, `trash_assignment`): the info texts Claude writes, as
-// HTML; the empty lesson hour a fill takes; the lesson hour, the classes and
-// the type of a new assignment; the fill of a lesson hour itself; and how a
-// write the planner refused or did not confirm is reported.
+// `plan_assignment`, `trash_assignment`, `plan_appointment`,
+// `trash_appointment`): the info texts Claude writes, as HTML; the empty
+// lesson hour a fill takes; the lesson hour, the classes and the type of a
+// new assignment; the period of an element of the own planner that has no
+// lesson hour (an appointment); the fill of a lesson hour itself; the move
+// of an own element to the planner's trash; and how a write the planner
+// refused or did not confirm is reported.
 //
 // The library does the checks before each write (the element is the user's
 // own and its capabilities allow the change, a lesson hour is still empty in
@@ -264,6 +269,133 @@ String _and(List<String> items) => items.length < 2
     ? items.join()
     : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
 
+/// The period of an element of the own planner that has no lesson hour,
+/// such as an appointment (#237), as the library's writes take it: from
+/// [from] to [until] (its `to`), or the whole days from the day of [from]
+/// to that of [until] when [wholeDay] is set.
+typedef OwnPeriod = ({DateTime from, DateTime until, bool wholeDay});
+
+final _dayOnly = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// The `from` and `until` arguments of a tool that plans or moves an
+/// element of the own planner without a lesson hour (an appointment, #237),
+/// as an [OwnPeriod], in the time of this PC (Smartschool's):
+/// - `from` a date and time like `2027-01-18 13:40`, and `until` one after
+///   it: those hours.
+/// - `from` a day like `2027-01-18`: whole days, from that day to the day
+///   `until` (a day too, not before it), by default that of `from`.
+///
+/// Throws a [ToolError] that says what to fix for anything else, before
+/// anything is sent: no `from`, a date that is not one, a day and a time
+/// mixed, no `until` for hours, or `until` not after `from` (for whole days:
+/// a day before it).
+OwnPeriod ownPeriodArguments(Map<String, Object?> arguments) {
+  DateTime parse(String name, String text) {
+    try {
+      return parseDateArgument(name, text);
+    } on ToolError catch (error) {
+      throw ToolError('${error.message} $nothingSent');
+    }
+  }
+
+  final fromText = switch (arguments['from']) {
+    final String text => text.trim(),
+    _ => '',
+  };
+  if (fromText.isEmpty) {
+    throw ToolError(
+      'from is missing: pass the start, like 2027-01-18 13:40, or a day like '
+      '2027-01-18 for a whole day. $nothingSent',
+    );
+  }
+  final untilText = switch (arguments['until']) {
+    final String text => text.trim(),
+    _ => '',
+  };
+  final from = parse('from', fromText);
+  if (_dayOnly.hasMatch(fromText)) {
+    if (untilText.isEmpty) return (from: from, until: from, wholeDay: true);
+    if (!_dayOnly.hasMatch(untilText)) {
+      parse('until', untilText);
+      throw ToolError(
+        'from is a day ($fromText), for whole days, but until has a time '
+        '($untilText): pass a day as until too, for whole days to that day, '
+        'or a date and time as both from and until, for those hours. '
+        '$nothingSent',
+      );
+    }
+    final until = parse('until', untilText);
+    if (until.isBefore(from)) {
+      throw ToolError(
+        'until ($untilText) is a day before from ($fromText): pass the first '
+        'day as from and the last as until. $nothingSent',
+      );
+    }
+    return (from: from, until: until, wholeDay: true);
+  }
+  if (untilText.isEmpty) {
+    throw ToolError(
+      'until is missing: pass the end, like ${formatPlannerDate(from)} '
+      '${formatPlannerClock(from.add(const Duration(hours: 1)))}, as a date '
+      'and time as from is. For whole days, pass days as from and until, '
+      'like ${formatPlannerDate(from)}. $nothingSent',
+    );
+  }
+  if (_dayOnly.hasMatch(untilText)) {
+    throw ToolError(
+      'from has a time ($fromText), but until is a day ($untilText): pass a '
+      'date and time as until too, for those hours, or a day as both from '
+      'and until, for whole days. $nothingSent',
+    );
+  }
+  final until = parse('until', untilText);
+  if (!until.isAfter(from)) {
+    throw ToolError(
+      'until ($untilText) is not after from ($fromText): pass the start as '
+      'from and the end as until. $nothingSent',
+    );
+  }
+  return (from: from, until: until, wholeDay: false);
+}
+
+/// [period] in a few words, as [formatElementSummary] writes the time of an
+/// element: `on Monday 2027-01-18 13:40–15:20`, `on Monday 2027-01-18 (whole
+/// day)`, `from Monday 2027-01-18 to Tuesday 2027-01-19 (whole days)`, or
+/// `from Monday 2027-01-18 13:40 to Tuesday 2027-01-19 09:00`.
+String formatOwnPeriod(OwnPeriod period) {
+  final (:from, :until, :wholeDay) = period;
+  final sameDay = plannerDayOf(from) == plannerDayOf(until);
+  if (wholeDay) {
+    return sameDay
+        ? 'on ${formatPlannerDay(from)} (whole day)'
+        : 'from ${formatPlannerDay(from)} to ${formatPlannerDay(until)} '
+              '(whole days)';
+  }
+  return sameDay
+      ? 'on ${formatPlannerDay(from)} ${formatPlannerClock(from)}–'
+            '${formatPlannerClock(until)}'
+      : 'from ${formatPlannerDay(from)} ${formatPlannerClock(from)} to '
+            '${formatPlannerDay(until)} ${formatPlannerClock(until)}';
+}
+
+/// Whether [element] is in [period] already, as the library compares a
+/// period before it sends a change of it, and sends nothing when it is
+/// (`PlannerService.rescheduleMeeting`): the same moments, or whole days
+/// from the same first to the same last day, whatever their hours (the
+/// planner keeps an appointment's whole day at its own hours, `08:00` to
+/// `08:30` live).
+bool isInOwnPeriod(PlannedElement element, OwnPeriod period) {
+  final PlannerPeriod(:from, :to, :wholeDay) = element.period;
+  if (period.wholeDay) {
+    return wholeDay &&
+        plannerDayOf(from) == plannerDayOf(period.from) &&
+        plannerDayOf(to) == plannerDayOf(period.until);
+  }
+  return !wholeDay &&
+      from.isAtSameMomentAs(period.from) &&
+      to.isAtSameMomentAs(period.until);
+}
+
 /// Refuses [hour] unless it is in the user's own planner (the user is one of
 /// its organisers): a class planner also shows colleagues' hours, and [plan]
 /// (like `an assignment`) is only planned in an own hour. The library's
@@ -343,6 +475,67 @@ CallToolResult plannerWriteNotConfirmed({
       ),
     ],
   );
+}
+
+/// Moves the element [id] of the user's own planner, a [kind] (like
+/// `assignment`), to the planner's trash with [trash] (such as
+/// [PlannerService.trashAssignment] or [PlannerService.trashMeeting]), and
+/// returns the result of the tool [tool]: what was moved, who no longer sees
+/// it ([gone], like `pupils no longer see it`), and that it can be restored
+/// in Smartschool for 30 days. Shared by `trash_assignment` and
+/// `trash_appointment`.
+///
+/// Reads the element first, for the result to name it. The library's trash
+/// reads it again and refuses one that is not the user's own (or that the
+/// planner does not let the user trash) before sending anything, sends the
+/// trash once, and confirms it by reading the element again (the planner
+/// answers `404`). A trash that the planner does not confirm is reported as
+/// maybe done ([plannerWriteNotConfirmed]), with how to check it.
+Future<CallToolResult> trashOwnElement(
+  SmartschoolSession session, {
+  required String tool,
+  required PlannedElementRef id,
+  required String kind,
+  required Future<void> Function(
+    PlannerService planner,
+    PlannedElementDetail element,
+  )
+  trash,
+  required String gone,
+}) async {
+  PlannedElementDetail? element;
+  try {
+    await withPlannerWrite(session, (planner) async {
+      final read = element = await id.read(planner);
+      await trash(planner, read);
+    });
+    return CallToolResult(
+      content: [
+        TextContent(
+          text: [
+            'Moved the ${formatElementSummary(element!)} to the planner\'s '
+                'trash: the planner no longer has it, and $gone.',
+            'It can be restored from the planner\'s trash in Smartschool for '
+                '30 days; this tool cannot restore it.',
+            plannerListLagNote,
+          ].join('\n'),
+        ),
+      ],
+    );
+  } on SmartschoolPlannerSaveUnconfirmedError catch (error) {
+    return plannerWriteNotConfirmed(
+      tool: tool,
+      what: element == null
+          ? 'The $kind $id'
+          : 'The ${formatElementSummary(element!)}',
+      done: 'moved to the trash',
+      check:
+          'read the $kind with read_planned_element (id $id): when the '
+          'planner no longer has it, it is in the trash; when it is still '
+          'there, it was not moved',
+      error: error,
+    );
+  }
 }
 
 /// Fills [hour], an empty lesson hour of the user's own planner

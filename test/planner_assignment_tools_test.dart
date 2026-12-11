@@ -327,7 +327,7 @@ void main() {
         'Course: informatica\n'
         'Classes: 6A1, 6A2\n'
         'Organised by: Jan Peeters\n'
-        'Room: 101\n'
+        'Room: 101 (${fakeRoom101.planner})\n'
         'Visible to pupils from: 2026-10-02 16:30\n'
         'Announced: no\n'
         'Status: unresolved\n'

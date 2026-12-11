@@ -190,6 +190,11 @@ void main() {
         'public_info',
         'private_info',
         'goals',
+        // Only for an appointment (#237).
+        'from',
+        'until',
+        'rooms',
+        'places',
       ]);
       expect(tools['clear_lesson']!.inputSchema.required, ['id']);
       expect(tools['clear_lesson']!.inputSchema.properties!.keys, ['id']);
@@ -283,7 +288,7 @@ void main() {
           'Course: informatica\n'
           'Classes: 6A1, 6A2\n'
           'Organised by: Jan Peeters\n'
-          'Room: 101\n'
+          'Room: 101 (${fakeRoom101.planner})\n'
           '\n'
           'Public info (what pupils see):\n'
           'Breng je laptop mee.\n'
@@ -706,7 +711,7 @@ void main() {
         'Course: informatica\n'
         'Classes: 6A1, 6A2\n'
         'Organised by: Jan Peeters\n'
-        'Room: 101\n'
+        'Room: 101 (${fakeRoom101.planner})\n'
         '\n'
         'Public info (what pupils see):\n'
         'Breng je laptop opgeladen mee & je lader.\n'
@@ -987,19 +992,21 @@ void main() {
       for (final (arguments, message) in [
         (
           {'id': fakeOwnSlot.ref, 'name': 'Lussen'},
-          'id must be a lesson or an assignment of your own planner; '
-              '${fakeOwnSlot.ref} is an empty lesson hour, which has no name '
+          'id must be a lesson, an assignment or an appointment of your own '
+              'planner; ${fakeOwnSlot.ref} is an empty lesson hour, which has no name '
               'or info: fill it with plan_lesson. Nothing was sent.',
         ),
         (
           {'id': fakeExcursion.ref, 'name': 'Uitstap'},
-          'id must be a lesson or an assignment of your own planner; '
-              '${fakeExcursion.ref} is a planned-excursions. Nothing was sent.',
+          'id must be a lesson, an assignment or an appointment of your own '
+              'planner; ${fakeExcursion.ref} is a planned-excursions. Nothing '
+              'was sent.',
         ),
         (
           {'id': fakeOwnLesson.ref},
           'Nothing to change: pass at least one of name, public_info, '
-              'private_info and goals. Nothing was sent.',
+              'private_info and goals, or for an appointment from and until, '
+              'rooms and places. Nothing was sent.',
         ),
         (
           {'id': fakeOwnLesson.ref, 'name': ' ', 'public_info': 'Hallo'},
@@ -1116,7 +1123,7 @@ void main() {
         'Course: informatica\n'
         'Classes: 6A1, 6A2\n'
         'Organised by: Jan Peeters\n'
-        'Room: 101',
+        'Room: 101 (${fakeRoom101.planner})',
       );
       expect(planner.writes, ['POST $_clearPath']);
       expect(bodiesTo(_clearPath), [

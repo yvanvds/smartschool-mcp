@@ -139,6 +139,8 @@ void main() {
       'clear_lesson',
       'plan_assignment',
       'trash_assignment',
+      'plan_appointment',
+      'trash_appointment',
       'plan_lesson_cluster',
       'list_planned_lesson_clusters',
       'trash_planned_lesson_cluster',
@@ -478,7 +480,7 @@ void main() {
           'empty_lesson_hours',
           'lesson_clusters',
           'lesson_cluster_moments',
-          'meetings',
+          'appointments',
           'lesson_free_days',
           'other',
         ],
@@ -538,6 +540,10 @@ void main() {
       ('delete_year_plan', true),
       ('plan_assignment', false),
       ('trash_assignment', false),
+      // An own appointment (#237): a second plan adds it twice; a second
+      // trash finds it gone, as for an assignment.
+      ('plan_appointment', false),
+      ('trash_appointment', false),
       // A lesson cluster planned for classes (#196): a second plan plans it
       // twice; a second trash finds it gone, as for an assignment.
       ('plan_lesson_cluster', false),
@@ -594,6 +600,11 @@ void main() {
       'public_info',
       'private_info',
       'goals',
+      // The time, rooms and places of an appointment (#237).
+      'from',
+      'until',
+      'rooms',
+      'places',
     ]);
     // The learning goals of a lesson (#187), as read_curriculum shows them.
     expect(
@@ -715,6 +726,40 @@ void main() {
       tools['trash_assignment']!['description'],
       contains('restored from the planner\'s trash in Smartschool'),
     );
+    // The own appointments (#237): added at hours or over whole days, in
+    // rooms and at places, standard or private, and moved to the planner's
+    // trash by id.
+    final planAppointmentSchema =
+        tools['plan_appointment']!['inputSchema'] as Map;
+    expect(planAppointmentSchema['required'], ['name', 'from']);
+    expect((planAppointmentSchema['properties'] as Map).keys, [
+      'name',
+      'from',
+      'until',
+      'public_info',
+      'private',
+      'rooms',
+      'places',
+    ]);
+    for (final name in ['rooms', 'places']) {
+      expect((planAppointmentSchema['properties'] as Map)[name], {
+        'type': 'array',
+        'description': isA<String>(),
+        'items': {'type': 'string'},
+      }, reason: name);
+    }
+    expect(
+      tools['plan_appointment']!['description'],
+      contains('a private one (private) is hidden from them'),
+    );
+    final trashAppointmentSchema =
+        tools['trash_appointment']!['inputSchema'] as Map;
+    expect(trashAppointmentSchema['required'], ['id']);
+    expect((trashAppointmentSchema['properties'] as Map).keys, ['id']);
+    expect(
+      tools['trash_appointment']!['description'],
+      contains('restored from the planner\'s trash in Smartschool'),
+    );
 
     await server.stop();
     expect(await server.stderr, contains('serving MCP on stdio'));
@@ -786,7 +831,7 @@ void main() {
     await server.initialize();
 
     final tools = (await server.request('tools/list'))['tools'] as List;
-    expect(tools, hasLength(97));
+    expect(tools, hasLength(99));
     expect(
       [for (final tool in tools) (tool as Map)['name']],
       containsAll([
@@ -860,7 +905,7 @@ void main() {
         await server.initialize();
 
         final tools = await listTools(server);
-        expect(tools, hasLength(79));
+        expect(tools, hasLength(81));
         expect([
           for (final tool in tools) tool['name'],
         ], everyElement(isNot(isIn(skoreTools))));
@@ -898,8 +943,8 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(87));
-      expect([for (final tool in tools.skip(79)) tool['name']], skoreTools);
+      expect(tools, hasLength(89));
+      expect([for (final tool in tools.skip(81)) tool['name']], skoreTools);
       final byName = {for (final tool in tools) tool['name']: tool};
       for (final name in skoreReads) {
         expect(byName[name]!['annotations'], {
@@ -1092,7 +1137,7 @@ void main() {
         await server.initialize();
 
         final tools = await listTools(server);
-        expect(tools, hasLength(79));
+        expect(tools, hasLength(81));
         expect([
           for (final tool in tools) tool['name'],
         ], everyElement(isNot(isIn(presenceTools))));
@@ -1131,8 +1176,8 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(83));
-      expect([for (final tool in tools.skip(79)) tool['name']], presenceTools);
+      expect(tools, hasLength(85));
+      expect([for (final tool in tools.skip(81)) tool['name']], presenceTools);
       final byName = {for (final tool in tools) tool['name']: tool};
       for (final name in presenceReads) {
         expect(byName[name]!['annotations'], {
@@ -1328,10 +1373,10 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(91));
-      expect([for (final tool in tools.skip(87)) tool['name']], presenceTools);
+      expect(tools, hasLength(93));
+      expect([for (final tool in tools.skip(89)) tool['name']], presenceTools);
       expect([
-        for (final tool in tools.skip(79).take(8)) tool['name'],
+        for (final tool in tools.skip(81).take(8)) tool['name'],
       ], _teachersAsSubject.toList());
 
       await server.stop();
@@ -1367,7 +1412,7 @@ void main() {
         await server.initialize();
 
         final tools = await listTools(server);
-        expect(tools, hasLength(79));
+        expect(tools, hasLength(81));
         expect([
           for (final tool in tools) tool['name'],
         ], everyElement(isNot(isIn(lvsTools))));
@@ -1419,8 +1464,8 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(85));
-      expect([for (final tool in tools.skip(79)) tool['name']], lvsTools);
+      expect(tools, hasLength(87));
+      expect([for (final tool in tools.skip(81)) tool['name']], lvsTools);
       final byName = {for (final tool in tools) tool['name']: tool};
       for (final name in lvsTools) {
         expect(byName[name]!['annotations'], {
@@ -1604,10 +1649,10 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(97));
-      expect([for (final tool in tools.skip(91)) tool['name']], lvsTools);
+      expect(tools, hasLength(99));
+      expect([for (final tool in tools.skip(93)) tool['name']], lvsTools);
       expect(
-        [for (final tool in tools.skip(87).take(4)) tool['name']],
+        [for (final tool in tools.skip(89).take(4)) tool['name']],
         [
           'list_presence_classes',
           'list_class_presences',
@@ -1616,7 +1661,7 @@ void main() {
         ],
       );
       expect([
-        for (final tool in tools.skip(79).take(8)) tool['name'],
+        for (final tool in tools.skip(81).take(8)) tool['name'],
       ], _teachersAsSubject.toList());
 
       await server.stop();
@@ -2139,6 +2184,23 @@ void main() {
         'trash_assignment',
         {'id': 'planned-assignments/4069/225c0b54-0000-4000-8000-000000000000'},
       ),
+      // The own appointments (#237).
+      (
+        'plan_appointment',
+        {
+          'name': 'Toezicht examens',
+          'from': '2027-01-18 13:40',
+          'until': '2027-01-18 15:20',
+          'public_info': 'Lokaal 612',
+          'private': true,
+          'rooms': ['location/4069_10000000-0000-4000-8000-000000000101'],
+          'places': ['Eetzaal 2'],
+        },
+      ),
+      (
+        'trash_appointment',
+        {'id': 'planned-meetings/4069/225c0b54-0000-4000-8000-000000000000'},
+      ),
       // The learning goals (#186).
       ('list_curricula', {'query': 'eindtermen'}),
       (
@@ -2346,6 +2408,33 @@ void main() {
         'trash_assignment',
         {'id': 'planned-lessons/4069/225c0b54-0000-4000-8000-000000000000'},
         'is a lesson, not an assignment',
+      ),
+      (
+        'plan_appointment',
+        {'name': 'Toezicht examens', 'from': 'maandag'},
+        '"maandag" is not. Nothing was sent.',
+      ),
+      (
+        'plan_appointment',
+        {
+          'name': 'Toezicht examens',
+          'from': '2027-01-18',
+          'rooms': ['lokaal 612'],
+        },
+        'each item of rooms must be the planner id of a room',
+      ),
+      (
+        'edit_planned_element',
+        {
+          'id': 'planned-meetings/4069/225c0b54-0000-4000-8000-000000000000',
+          'private_info': 'Notities',
+        },
+        'private_info is not for an appointment',
+      ),
+      (
+        'trash_appointment',
+        {'id': 'planned-lessons/4069/225c0b54-0000-4000-8000-000000000000'},
+        'is a lesson, not an appointment',
       ),
     ]) {
       final (isError, text) = await server.callTool(tool, arguments: arguments);

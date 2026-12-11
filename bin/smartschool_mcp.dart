@@ -50,6 +50,7 @@ import 'package:smartschool_mcp/src/tools/list_skore_projects_tool.dart';
 import 'package:smartschool_mcp/src/tools/list_trashed_lesfiches_tool.dart';
 import 'package:smartschool_mcp/src/tools/list_year_plans_tool.dart';
 import 'package:smartschool_mcp/src/tools/mark_messages_tool.dart';
+import 'package:smartschool_mcp/src/tools/plan_appointment_tool.dart';
 import 'package:smartschool_mcp/src/tools/plan_assignment_tool.dart';
 import 'package:smartschool_mcp/src/tools/plan_lesfiche_tool.dart';
 import 'package:smartschool_mcp/src/tools/plan_lesson_cluster_tool.dart';
@@ -88,6 +89,7 @@ import 'package:smartschool_mcp/src/tools/set_lesfiche_attachment_visibility_too
 import 'package:smartschool_mcp/src/tools/set_lesfiche_weblink_tool.dart';
 import 'package:smartschool_mcp/src/tools/set_lesson_cluster_goals_tool.dart';
 import 'package:smartschool_mcp/src/tools/status_tool.dart';
+import 'package:smartschool_mcp/src/tools/trash_appointment_tool.dart';
 import 'package:smartschool_mcp/src/tools/trash_assignment_tool.dart';
 import 'package:smartschool_mcp/src/tools/trash_intradesk_items_tool.dart';
 import 'package:smartschool_mcp/src/tools/trash_lesfiches_tool.dart';
@@ -195,6 +197,9 @@ Future<void> _serve(ServerOptions options) async {
           clearLessonTool(session),
           planAssignmentTool(session),
           trashAssignmentTool(session),
+          // Own appointments in the own planner (#237).
+          planAppointmentTool(session),
+          trashAppointmentTool(session),
           // A lesson cluster of a year plan planned for classes (#196).
           planLessonClusterTool(session),
           listPlannedLessonClustersTool(session),
