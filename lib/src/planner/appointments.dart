@@ -49,6 +49,8 @@ PlannedElementRef appointmentArgument(Object? value, {String name = 'id'}) {
           'trash_assignment',
     PlannedElementType.placeholder =>
       'an empty lesson hour, not an appointment',
+    PlannedElementType.toDo =>
+      'a to-do, not an appointment: move it to the trash with trash_todo',
     _ => 'a ${id.typeName}, not an appointment',
   };
   throw ToolError(

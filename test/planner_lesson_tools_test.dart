@@ -992,15 +992,16 @@ void main() {
       for (final (arguments, message) in [
         (
           {'id': fakeOwnSlot.ref, 'name': 'Lussen'},
-          'id must be a lesson, an assignment or an appointment of your own '
-              'planner; ${fakeOwnSlot.ref} is an empty lesson hour, which has no name '
-              'or info: fill it with plan_lesson. Nothing was sent.',
+          'id must be a lesson, an assignment, an appointment or a to-do of '
+              'your own planner; ${fakeOwnSlot.ref} is an empty lesson hour, '
+              'which has no name or info: fill it with plan_lesson. Nothing '
+              'was sent.',
         ),
         (
           {'id': fakeExcursion.ref, 'name': 'Uitstap'},
-          'id must be a lesson, an assignment or an appointment of your own '
-              'planner; ${fakeExcursion.ref} is a planned-excursions. Nothing '
-              'was sent.',
+          'id must be a lesson, an assignment, an appointment or a to-do of '
+              'your own planner; ${fakeExcursion.ref} is a '
+              'planned-excursions. Nothing was sent.',
         ),
         (
           {'id': fakeOwnLesson.ref},

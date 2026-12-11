@@ -50,11 +50,13 @@ import 'package:smartschool_mcp/src/tools/list_skore_projects_tool.dart';
 import 'package:smartschool_mcp/src/tools/list_trashed_lesfiches_tool.dart';
 import 'package:smartschool_mcp/src/tools/list_year_plans_tool.dart';
 import 'package:smartschool_mcp/src/tools/mark_messages_tool.dart';
+import 'package:smartschool_mcp/src/tools/mark_todo_tool.dart';
 import 'package:smartschool_mcp/src/tools/plan_appointment_tool.dart';
 import 'package:smartschool_mcp/src/tools/plan_assignment_tool.dart';
 import 'package:smartschool_mcp/src/tools/plan_lesfiche_tool.dart';
 import 'package:smartschool_mcp/src/tools/plan_lesson_cluster_tool.dart';
 import 'package:smartschool_mcp/src/tools/plan_lesson_tool.dart';
+import 'package:smartschool_mcp/src/tools/plan_todo_tool.dart';
 import 'package:smartschool_mcp/src/tools/read_curriculum_tool.dart';
 import 'package:smartschool_mcp/src/tools/read_intradesk_file_tool.dart';
 import 'package:smartschool_mcp/src/tools/read_lesfiche_attachment_tool.dart';
@@ -95,6 +97,7 @@ import 'package:smartschool_mcp/src/tools/trash_intradesk_items_tool.dart';
 import 'package:smartschool_mcp/src/tools/trash_lesfiches_tool.dart';
 import 'package:smartschool_mcp/src/tools/trash_messages_tool.dart';
 import 'package:smartschool_mcp/src/tools/trash_planned_lesson_cluster_tool.dart';
+import 'package:smartschool_mcp/src/tools/trash_todo_tool.dart';
 import 'package:smartschool_mcp/src/tools/upload_intradesk_files_tool.dart';
 import 'package:smartschool_mcp/src/update_check.dart';
 import 'package:smartschool_mcp/src/version.dart';
@@ -200,6 +203,10 @@ Future<void> _serve(ServerOptions options) async {
           // Own appointments in the own planner (#237).
           planAppointmentTool(session),
           trashAppointmentTool(session),
+          // Own to-do's in the own planner (#238).
+          planTodoTool(session),
+          markTodoTool(session),
+          trashTodoTool(session),
           // A lesson cluster of a year plan planned for classes (#196).
           planLessonClusterTool(session),
           listPlannedLessonClustersTool(session),

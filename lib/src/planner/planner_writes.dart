@@ -14,12 +14,13 @@ import 'planner_format.dart';
 // Changing the user's own planner, shared by the planner tools that write
 // (`plan_lesson`, `plan_lesfiche`, `edit_planned_element`, `clear_lesson`,
 // `plan_assignment`, `trash_assignment`, `plan_appointment`,
-// `trash_appointment`): the info texts Claude writes, as HTML; the empty
-// lesson hour a fill takes; the lesson hour, the classes and the type of a
-// new assignment; the period of an element of the own planner that has no
-// lesson hour (an appointment); the fill of a lesson hour itself; the move
-// of an own element to the planner's trash; and how a write the planner
-// refused or did not confirm is reported.
+// `trash_appointment`, `plan_todo`, `mark_todo`, `trash_todo`): the info
+// texts Claude writes, as HTML; the empty lesson hour a fill takes; the
+// lesson hour, the classes and the type of a new assignment; the period of
+// an element of the own planner that has no lesson hour (an appointment, a
+// to-do); the fill of a lesson hour itself; the move of an own element to
+// the planner's trash; and how a write the planner refused or did not
+// confirm is reported.
 //
 // The library does the checks before each write (the element is the user's
 // own and its capabilities allow the change, a lesson hour is still empty in
@@ -270,26 +271,32 @@ String _and(List<String> items) => items.length < 2
     : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
 
 /// The period of an element of the own planner that has no lesson hour,
-/// such as an appointment (#237), as the library's writes take it: from
-/// [from] to [until] (its `to`), or the whole days from the day of [from]
-/// to that of [until] when [wholeDay] is set.
+/// such as an appointment (#237) or a to-do (#238), as the library's writes
+/// take it: from [from] to [until] (its `to`), or the whole days from the
+/// day of [from] to that of [until] when [wholeDay] is set.
 typedef OwnPeriod = ({DateTime from, DateTime until, bool wholeDay});
 
 final _dayOnly = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
 /// The `from` and `until` arguments of a tool that plans or moves an
-/// element of the own planner without a lesson hour (an appointment, #237),
-/// as an [OwnPeriod], in the time of this PC (Smartschool's):
+/// element of the own planner without a lesson hour (an appointment, #237;
+/// a to-do, #238), as an [OwnPeriod], in the time of this PC
+/// (Smartschool's):
 /// - `from` a date and time like `2027-01-18 13:40`, and `until` one after
-///   it: those hours.
+///   it: those hours. With [defaultLength], `until` may be left out: it is
+///   then [defaultLength] after `from` (a to-do's 30 minutes, as the
+///   planner's web client makes one).
 /// - `from` a day like `2027-01-18`: whole days, from that day to the day
 ///   `until` (a day too, not before it), by default that of `from`.
 ///
 /// Throws a [ToolError] that says what to fix for anything else, before
 /// anything is sent: no `from`, a date that is not one, a day and a time
-/// mixed, no `until` for hours, or `until` not after `from` (for whole days:
-/// a day before it).
-OwnPeriod ownPeriodArguments(Map<String, Object?> arguments) {
+/// mixed, no `until` for hours (without [defaultLength]), or `until` not
+/// after `from` (for whole days: a day before it).
+OwnPeriod ownPeriodArguments(
+  Map<String, Object?> arguments, {
+  Duration? defaultLength,
+}) {
   DateTime parse(String name, String text) {
     try {
       return parseDateArgument(name, text);
@@ -332,6 +339,9 @@ OwnPeriod ownPeriodArguments(Map<String, Object?> arguments) {
       );
     }
     return (from: from, until: until, wholeDay: true);
+  }
+  if (untilText.isEmpty && defaultLength != null) {
+    return (from: from, until: from.add(defaultLength), wholeDay: false);
   }
   if (untilText.isEmpty) {
     throw ToolError(
@@ -479,11 +489,11 @@ CallToolResult plannerWriteNotConfirmed({
 
 /// Moves the element [id] of the user's own planner, a [kind] (like
 /// `assignment`), to the planner's trash with [trash] (such as
-/// [PlannerService.trashAssignment] or [PlannerService.trashMeeting]), and
-/// returns the result of the tool [tool]: what was moved, who no longer sees
-/// it ([gone], like `pupils no longer see it`), and that it can be restored
-/// in Smartschool for 30 days. Shared by `trash_assignment` and
-/// `trash_appointment`.
+/// [PlannerService.trashAssignment], [PlannerService.trashMeeting] or
+/// [PlannerService.trashToDo]), and returns the result of the tool [tool]:
+/// what was moved, who no longer sees it ([gone], like `pupils no longer see
+/// it`), and that it can be restored in Smartschool for 30 days. Shared by
+/// `trash_assignment`, `trash_appointment` and `trash_todo`.
 ///
 /// Reads the element first, for the result to name it. The library's trash
 /// reads it again and refuses one that is not the user's own (or that the

@@ -144,6 +144,7 @@ void main() {
             'lesson_clusters',
             'lesson_cluster_moments',
             'appointments',
+            'todos',
             'lesson_free_days',
             'other',
           ],
@@ -164,7 +165,8 @@ void main() {
         contains(
           'appointment, an own one (plan_appointment) or one others planned '
           'with you in it, such as a class council, marked "(private)" when '
-          'it is hidden from others who may see the planner; lesson-free day, '
+          'it is hidden from others who may see the planner; to-do, an own '
+          'task (plan_todo), marked "(done)" when it is done; lesson-free day, '
           'such as a holiday, which can run over several days; or the '
           'planner\'s name of another type',
         ),
@@ -173,8 +175,9 @@ void main() {
         (listTool.inputSchema.properties!['types']! as Map)['description'],
         contains(
           'appointments (own ones, and others\' such as class councils), '
-          'lesson_free_days (such as holidays) and/or other (every kind not '
-          'named here, such as excursions)',
+          'todos (your own to-do\'s, done or not), lesson_free_days (such as '
+          'holidays) and/or other (every kind not named here, such as '
+          'excursions)',
         ),
       );
       // A types value for every kind the header counts, in its order.
@@ -939,6 +942,7 @@ void main() {
           'lesson_clusters',
           'lesson_cluster_moments',
           'appointments',
+          'todos',
           'lesson_free_days',
           'other',
         ]);

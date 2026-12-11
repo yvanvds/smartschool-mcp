@@ -2,8 +2,8 @@
 
 [Back to the overview](../../README.md)
 
-Smartschool's planner: lessons, tests and tasks, and appointments, in your
-own planner and in those of classes, people and rooms. For everyone, without a switch; the
+Smartschool's planner: lessons, tests and tasks, appointments and to-do's,
+in your own planner and in those of classes, people and rooms. For everyone, without a switch; the
 writes work in your own planner only. Planning a lesfiche is on the
 [Lesfiches](lesfiches.md#plan_lesfiche) page; the year plans whose lesson
 clusters `plan_lesson_cluster` plans are on the
@@ -14,15 +14,18 @@ follow the [shared rules](../../README.md#changes-and-approval).
 | --- | --- | --- |
 | [`search_planners`](#search_planners) | Finds the planner of a class, person or room | No |
 | [`list_planner`](#list_planner) | Lists what is planned in a period | No |
-| [`read_planned_element`](#read_planned_element) | Reads one lesson or assignment in full | No |
+| [`read_planned_element`](#read_planned_element) | Reads one lesson, assignment, appointment or to-do in full | No |
 | [`list_class_assignments`](#list_class_assignments) | Lists the tests and tasks of classes | No |
 | [`plan_lesson`](#plan_lesson) | Fills an empty lesson hour with a lesson | Yes, asks approval |
-| [`edit_planned_element`](#edit_planned_element) | Changes the name or info of a lesson or assignment, or an appointment's time and rooms too | Yes, asks approval |
+| [`edit_planned_element`](#edit_planned_element) | Changes the name or info of a lesson, assignment or to-do, or an appointment's time and rooms too | Yes, asks approval |
 | [`clear_lesson`](#clear_lesson) | Empties a lesson hour again | Yes, asks approval |
 | [`plan_assignment`](#plan_assignment) | Plans a test or task in one of your lesson hours | Yes, asks approval |
 | [`trash_assignment`](#trash_assignment) | Moves an assignment to the planner's trash | Yes, asks approval |
 | [`plan_appointment`](#plan_appointment) | Adds an appointment to your own planner | Yes, asks approval |
 | [`trash_appointment`](#trash_appointment) | Moves an own appointment to the planner's trash | Yes, asks approval |
+| [`plan_todo`](#plan_todo) | Adds a to-do to your own planner | Yes, asks approval |
+| [`mark_todo`](#mark_todo) | Marks an own to-do as done or not done | Yes |
+| [`trash_todo`](#trash_todo) | Moves an own to-do to the planner's trash | Yes, asks approval |
 | [`plan_lesson_cluster`](#plan_lesson_cluster) | Plans a lesson cluster of a year plan for classes over a period | Yes, asks approval |
 | [`list_planned_lesson_clusters`](#list_planned_lesson_clusters) | Lists the planned lesson clusters, in a period or of one cluster | No |
 | [`trash_planned_lesson_cluster`](#trash_planned_lesson_cluster) | Moves a planned lesson cluster to the planner's trash | Yes, asks approval |
@@ -42,7 +45,7 @@ a room, in a period (by default today to 7 days ahead), optionally only some
 kinds: lessons, assignments, empty lesson hours, planned lesson clusters,
 lesson cluster moments (the hours of a planned lesson cluster, each with the
 name and id of its planned cluster), appointments (marked private when they
-are), lesson-free days, other. Per day, one line per element: the time, the
+are), your own to-do's (marked done when they are), lesson-free days, other. Per day, one line per element: the time, the
 kind, name, course, classes, organiser, rooms and places, and id. A place is
 a free text, not a room of the school. At most 200 elements are shown: a class
 planner holds a slot for every teacher of every hour, so narrow down the
@@ -50,14 +53,15 @@ period for a class.
 
 ### `read_planned_element`
 
-Reads one lesson or assignment in full: its public and private info, its
+Reads one element in full, such as a lesson or an assignment: its public and private info, its
 labels, its attachments and weblinks (with when pupils see them), the
 learning goals of a lesson (see [Learning goals](goals.md)), for an
 assignment when pupils see it, whether it was announced and its status, for
 a planned lesson cluster the cluster and year plan it was planned from (by
 their ids, for `read_year_plan`) and the lesfiches planned, for a lesson
-cluster moment its planned lesson cluster, and for an appointment whether it
-is private and its one info. Each room comes with its planner id; places
+cluster moment its planned lesson cluster, for an appointment whether it
+is private and its one info, and for a to-do whether it is done and its one
+info. Each room comes with its planner id; places
 (free texts) are listed apart.
 Private info is hidden from pupils, but colleagues who can see the element
 read it too.
@@ -91,7 +95,8 @@ appointment it changes the name, the info, the time (`from` and `until`, as
 `plan_appointment` takes them), the rooms and the places: `rooms` replaces
 its rooms and `places` its places, and an empty list removes them. Asks for
 approval. A colleague's element is refused, and so is an appointment with
-other participants or organisers, or one that repeats.
+other participants or organisers, or one that repeats. Of an own to-do it
+changes the name and the info; its day and time do not change.
 
 ### `clear_lesson`
 
@@ -141,6 +146,34 @@ itself. A colleague's appointment (such as a class council you are in), and
 one with other participants or organisers, or that repeats, is refused.
 Asks for approval.
 
+### `plan_todo`
+
+Adds a to-do ("Eigen to-do") to your own planner: a task for yourself, such
+as reading through report comments, shown in the planner's to-do column on
+its day. It has a name, optional info, and a day: at a time (`from` a date
+and time, `until` its end, by default 30 minutes later, as in Smartschool)
+or for whole days (`from` and `until` a day). No one else is in a to-do,
+and no one is invited or notified; unlike an appointment it has no privacy
+setting. Whether others who may see your planner see your to-do's was not
+checked, so put nothing in one that they must not read. Asks for approval;
+Claude shows you the day and time, the name and the info first. The answer
+gives the to-do, not done, with its id; its name and info change later
+with `edit_planned_element`, its day and time do not.
+
+### `mark_todo`
+
+Marks a to-do of your own planner as done (`done` true), as its check mark
+in Smartschool does, or as not done again (`done` false). Like marking
+messages read, it can be undone by marking the other way, so Claude marks a
+to-do when you ask it to, without asking approval first; it marks only the
+to-do's you name. A colleague's to-do is refused.
+
+### `trash_todo`
+
+Moves a to-do of your own planner, done or not, to the planner's trash,
+where Smartschool keeps it for 30 days and you can restore it in Smartschool
+itself. A colleague's to-do is refused. Asks for approval.
+
 ### `plan_lesson_cluster`
 
 Plans a lesson cluster of one of your year plans (by the ids of
@@ -188,19 +221,24 @@ is shown without a planner id.
 
 The planner is `me`, the default, or a planner id; the period is `from` and
 `until`; `types` takes lessons, assignments, empty lesson hours, planned
-lesson clusters, lesson cluster moments, appointments, lesson-free days and
-other (other holds every kind not named, such as excursions). The planner is
-asked only for lessons, assignments and empty lesson hours; for any other
-kind every type is read and the kinds asked for are kept (asking the planner
-for appointments, lesson-free days or the lesson cluster types was never
-tried live).
+lesson clusters, lesson cluster moments, appointments, to-do's (`todos`),
+lesson-free days and other (other holds every kind not named, such as
+excursions). The planner is asked only for lessons, assignments, empty
+lesson hours and to-do's (`planned-to-dos`: the request of the library's
+`getToDos`, with which the planner's web client fills its to-do column,
+tried live in dartschool#267); for any other kind every type is read and the
+kinds asked for are kept (asking the planner for appointments, lesson-free
+days or the lesson cluster types was never tried live). Without `types` the
+to-do's come with the rest: the planner lists them among every type.
 
 Per day, in date order, one line per element: the time (`10:20–11:10`, or
 `08:30 (deadline)` for an assignment), the kind (lesson, an assignment with
 its type, such as `KO Kleine Overhoring`, empty lesson hour, planned lesson
 cluster, lesson cluster moment, appointment (the planner's
 `planned-meetings`: an own one, or a class council others planned, with
-`(private)` when `PlannedElement.isPrivate` says so), lesson-free day, or
+`(private)` when `PlannedElement.isPrivate` says so), to-do (the planner's
+`planned-to-dos`, with `(done)` when `PlannedElement.isResolved` says so),
+lesson-free day, or
 the planner's type name of any other type, such as
 `planned-excursions`), name, course, classes, organiser (left out in the
 user's own planner), rooms and places, and the element id. A location of the
@@ -248,7 +286,9 @@ with its planner id (`101 (location/4069_<id>)`), which `list_planner` and
 an appointment's `rooms` take, and the places are a line of their own. An
 appointment has a `Privacy` line (`standard` or `private`), and one info
 (`Info`: the planner keeps its `info` as its public info), without the lines
-about pupils.
+about pupils. A to-do has a `Done` line (`yes` or `no`, from its
+`resolvedStatus`) and one info too: the planner gives it only a public info
+(dartschool#267).
 
 The learning goals the element stores (`PlannedElementDetail.goals`,
 dartschool#226: `id`, `leerplanId`, `type` each) are named by the goal
@@ -340,6 +380,13 @@ they are the same; the result says so the same way (`isInOwnPeriod`,
 (other participants, invite statuses or organisers, another calendar than
 the own) or repeats, for every change.
 
+Of an own to-do (#238) it changes the name and the info (`public_info`)
+with the same edits (`renameElement` and `changePublicInfo` at
+`planned-to-dos/…`, dartschool#267). `private_info`, `goals`, and the time,
+rooms and places of a to-do are refused before anything is sent: a to-do
+has only a public info, and the library does not reschedule one. Whether it
+is done changes with `mark_todo`.
+
 ### How `clear_lesson` works
 
 It empties the hour with `clearLesson`. Marked destructive. The library
@@ -427,6 +474,50 @@ trash once, and confirms it by reading the appointment again (`404`). Marked
 destructive, not idempotent. `trash_assignment` and `trash_appointment`
 share the flow (`trashOwnElement` in `planner_writes.dart`).
 
+### How the own to-do's work
+
+`plan_todo` adds the to-do with the library's `addToDo` (dartschool#267;
+`POST planned-to-dos/`, answered `201`), as the planner's web client makes
+one: in the user's own planner, without organisers, participants, courses,
+weblinks or reservations, with the web client's icon (`icon_fill_flag`) and
+colour (`tangerine-500`); the planner makes the user its only organiser.
+`from` and `until` are read as for an appointment (`ownPeriodArguments`),
+except that `until` may be left out for a time: it is then 30 minutes after
+`from` (`PlannerService.defaultToDoDuration`, the web client's). Whole days
+go out from `00:00:00` of the first to `23:59:59` of the last, which the
+planner keeps for a to-do. A to-do has no privacy of its own, and whether
+another account sees it in the user's planner was not tried; the tools'
+descriptions say so (`todoVisibility` in `todos.dart`). The create is sent
+once, never again after logging in again; one the planner does not confirm
+is reported as maybe saved, and Claude is told to list the own planner of
+that day (`types` todos) first. Marked destructive, not idempotent: a second
+call adds a second to-do. Rescheduling, the icon and colour, pinning,
+reminders, a to-do linked to a lesson or an assignment, and the user's
+to-do settings are not offered (the library does not cover them).
+
+`mark_todo` takes a `planned-to-dos/…` id only, reads it, and marks it with
+`resolveToDo` (`done` true) or `unresolveToDo` (`done` false): `POST
+planned-to-dos/{platformId}/{id}/resolve` or `.../unresolve`, without a
+body. The library reads the to-do again and refuses, before sending
+anything, a colleague's to-do and one the planner does not let the user mark
+(`canUserResolve`), and sends nothing when the to-do is in that state
+already: the result then says "Nothing to change". A mark sets a state, and
+the library retries it once after logging in again. Like `mark_messages`,
+the tool is marked idempotent and not destructive: a mark is undone by
+marking the other way, so Claude Desktop does not ask approval for it, and
+Claude is told to mark only what the user asked. A mark the planner does
+not confirm is reported as maybe saved, with the `Done` line of
+`read_planned_element` to check.
+
+`trash_todo` takes a `planned-to-dos/…` id only (a lesson, an assignment or
+an appointment is refused with what to use instead), reads it, and moves it
+with `trashToDo`, which refuses, before sending anything, a colleague's
+to-do and one the planner does not let the user trash (`canUserTrash`); it
+sends the trash once, and confirms it by reading the to-do again (`404`).
+Marked destructive, not idempotent. It shares the flow of
+`trash_assignment` and `trash_appointment` (`trashOwnElement` in
+`planner_writes.dart`).
+
 ### How the planned lesson clusters work
 
 The three tools use the library's `PlannerService` (dartschool#230, #196;
@@ -469,17 +560,17 @@ planned cluster and one the planner does not let the user trash
 
 ### The planner writes
 
-For the eleven planner writes (`plan_lesson`, `edit_planned_element`,
+For the fourteen planner writes (`plan_lesson`, `edit_planned_element`,
 `clear_lesson`, `plan_lesfiche`, `save_lesson_as_lesfiche`,
 `plan_assignment`, `trash_assignment`, `plan_appointment`,
-`trash_appointment`, `plan_lesson_cluster`,
-`trash_planned_lesson_cluster`), a
+`trash_appointment`, `plan_todo`, `mark_todo`, `trash_todo`,
+`plan_lesson_cluster`, `trash_planned_lesson_cluster`), a
 write that went out without the planner confirming it
 (`SmartschoolPlannerSaveUnconfirmedError`) is reported as maybe saved, with
 what to read to check it, and Claude is told not to call the tool again for
 it, as for a message whose send Smartschool did not confirm (for a new
 assignment: the class's assignments, with `list_class_assignments`; for a
-new appointment: the own planner, with `list_planner`). A
+new appointment or to-do: the own planner, with `list_planner`). A
 session that Smartschool refused for a fill, a clear, a create or a trash
 means the write was not carried out: the session repeats the call, which
 reads the element again (a lesson hour filled meanwhile is gone, so nothing
@@ -511,8 +602,9 @@ In `planner_format.dart`: dates and times in the time of this PC, a period
 element in a few words for a write's result (`formatElementSummary`),
 elements per day (`elementsByDay`), the rooms and places of an element
 (`elementRooms`, `elementPlaces`, `elementLocations`), an appointment's
-privacy (`formatPlannerPrivacy`) and whether a type has one info
-(`hasSingleInfo`), an element's detail
+privacy (`formatPlannerPrivacy`), whether a to-do is done
+(`formatToDoDone`) and whether a type has one info (`hasSingleInfo`), an
+element's detail
 (`formatElementDetail`), and a planned lesson cluster's line and content
 (`formatPlannedClusterLine`, `plannedClusterContent`, `momentClusters`). In
 `planned_lesson_clusters.dart`: the `hour`, day and period arguments of
@@ -538,7 +630,8 @@ error), and the result of a write the planner did not confirm
 id, `rooms` and `places` arguments (`appointmentArgument`, `roomsArgument`,
 `placesArgument`), the locations an appointment gets
 (`appointmentLocations`, `sameLocations`), and who sees an appointment
-(`appointmentVisibility`).
+(`appointmentVisibility`). In `todos.dart`: the id of an own to-do
+(`todoArgument`) and who can see one (`todoVisibility`).
 `plannerToolError` says why the library refused a write
 (`SmartschoolPlannerWriteRefusedError`) in the tools' own words, from its
 reason (`PlannerWriteRefusalReason`, dartschool#100): the element by its
@@ -558,9 +651,12 @@ dartschool#230 (its empty lesson hours of the classes and course become
 moments, and come back with the trash), and makes, moves, relocates and
 trashes an own appointment with the requests of dartschool#266 and #268
 (a room puts it in the room's planner; a whole day is kept at `08:00` to
-`08:30`); the fake year plans
+`08:30`), and makes, marks, changes and trashes an own to-do with the
+requests of dartschool#267, in the shape of its captures (the list without
+the info, the detail with only a public info); the fake year plans
 (`test/support/fake_year_plans.dart`) list where a cluster was planned. The
 tests of the planned clusters are in
 `test/planned_lesson_cluster_tools_test.dart`, those of the appointments in
-`test/planner_appointment_tools_test.dart`. The same fake serves the Lesfiches module (see
+`test/planner_appointment_tools_test.dart`, those of the to-do's in
+`test/planner_todo_tools_test.dart`. The same fake serves the Lesfiches module (see
 [Lesfiches](lesfiches.md#helpers-and-tests)).

@@ -147,6 +147,12 @@ enum PlannedElementKind {
   /// #71). [formatElementKind] marks a private one.
   appointment('appointment', 'appointments', PlannedElementType.meeting),
 
+  /// An own to-do (`planned-to-dos`, "Eigen to-do" in the planner's `+`
+  /// menu), such as `plan_todo` adds (#238): a task of the user's, shown in
+  /// the planner's to-do column on its day. [formatElementKind] marks a done
+  /// one.
+  toDo('to-do', "to-do's", PlannedElementType.toDo),
+
   /// A lesson-free day, such as a holiday (`planned-lesson-free-days`, seen
   /// live in #71). One element can run over several days: the autumn
   /// holiday was one element of a week.
@@ -180,7 +186,8 @@ enum PlannedElementKind {
 
 /// What [element] is: `lesson`, `assignment KO Kleine Overhoring` (with its
 /// type), `empty lesson hour`, `appointment` (`appointment (private)` for a
-/// private one, [PlannedElement.isPrivate]), `lesson-free day`, or the
+/// private one, [PlannedElement.isPrivate]), `to-do` (`to-do (done)` for a
+/// done one, [PlannedElement.isResolved]), `lesson-free day`, or the
 /// planner's name of any other type (`planned-school-activities`).
 String formatElementKind(PlannedElement element) =>
     switch (PlannedElementKind.of(element)) {
@@ -190,6 +197,8 @@ String formatElementKind(PlannedElement element) =>
       ].where((part) => part.isNotEmpty).join(' '),
       PlannedElementKind.appointment =>
         element.isPrivate ?? false ? 'appointment (private)' : 'appointment',
+      PlannedElementKind.toDo =>
+        element.isResolved ?? false ? 'to-do (done)' : 'to-do',
       PlannedElementKind.other => element.typeName,
       final kind => kind.singular,
     };
@@ -401,10 +410,22 @@ String plannerInfoText(String html) {
 
 /// Whether an element of [type] has one info, without pupils or a private
 /// info: an appointment (dartschool#266), whose `info` follows its public
-/// info. [formatElementDetail] shows it as its `Info`, not as what pupils
-/// see.
+/// info, and a to-do (dartschool#267), which has only a public info.
+/// [formatElementDetail] shows it as its `Info`, not as what pupils see.
 bool hasSingleInfo(PlannedElementType type) =>
-    type == PlannedElementType.meeting;
+    type == PlannedElementType.meeting || type == PlannedElementType.toDo;
+
+/// Whether [element], a to-do, is done ([PlannedElement.isResolved]), as
+/// `read_planned_element` says it: `yes` or `no`; null for an element that
+/// is not a to-do, or a to-do without a status.
+String? formatToDoDone(PlannedElement element) =>
+    element.type != PlannedElementType.toDo
+    ? null
+    : switch (element.isResolved) {
+        true => 'yes',
+        false => 'no',
+        null => null,
+      };
 
 /// [element]'s privacy (an appointment's, [PlannedElement.isPrivate]), as
 /// `read_planned_element` explains it; null for an element without one.
@@ -416,13 +437,14 @@ String? formatPlannerPrivacy(PlannedElement element) =>
     };
 
 /// [detail] as text: what its list line says, one field per line (its
-/// rooms and its places apart, [elementRooms] and [elementPlaces], and the
-/// privacy of an appointment, [formatPlannerPrivacy]), then its labels, its
-/// attachments and weblinks (one line each, with when pupils see it:
-/// [formatPlannerVisibility]), with [goals] its learning goals as the goal
-/// selector names them ([formatNamedGoals], #186: `Goals: none` only for a
-/// lesson), and its public and private info as plain text (an appointment
-/// its one info, [hasSingleInfo]).
+/// rooms and its places apart, [elementRooms] and [elementPlaces], the
+/// privacy of an appointment, [formatPlannerPrivacy], and whether a to-do is
+/// done, [formatToDoDone]), then its labels, its attachments and weblinks
+/// (one line each, with when pupils see it: [formatPlannerVisibility]), with
+/// [goals] its learning goals as the goal selector names them
+/// ([formatNamedGoals], #186: `Goals: none` only for a lesson), and its
+/// public and private info as plain text (an appointment and a to-do their
+/// one info, [hasSingleInfo]).
 ///
 /// What `read_planned_element` answers (with [goals]), and what the planner
 /// writes give back (without: they do not name them).
@@ -483,6 +505,7 @@ String formatElementDetail(PlannedElementDetail detail, {NamedGoals? goals}) {
     if (places.isNotEmpty)
       '${places.length == 1 ? 'Place' : 'Places'}: ${places.join(', ')}',
     if (formatPlannerPrivacy(detail) case final privacy?) 'Privacy: $privacy',
+    if (formatToDoDone(detail) case final done?) 'Done: $done',
     if (assignment) ...[
       if (detail.visibleFrom case final visible?)
         'Visible to pupils from: ${formatPlannerTime(visible)}',

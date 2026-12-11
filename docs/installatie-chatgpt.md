@@ -13,9 +13,9 @@ Smartschool-account. Je vraagt het gewoon in een gesprek:
   zetten, en mappen, bestanden of weblinks naar de prullenbak van Intradesk
   verplaatsen. Telkens pas nadat jij het goedgekeurd hebt.
 - **Planner:** je eigen planner bekijken, en die van klassen, collega's en
-  lokalen: lessen, toetsen en taken, afspraken en lege lesuren. Per dag
-  zien welke toetsen en taken een klas al heeft, om een moment voor een
-  nieuwe toets te kiezen, en die toets of taak dan plannen. Je lesfiches uit de module
+  lokalen: lessen, toetsen en taken, afspraken, je eigen to-do's en lege
+  lesuren. Per dag zien welke toetsen en taken een klas al heeft, om een
+  moment voor een nieuwe toets te kiezen, en die toets of taak dan plannen. Je lesfiches uit de module
   Lesfiches lezen, met hun weblinks en bijlagen, en lesfiches maken,
   kopiëren en aanpassen in je eigen bibliotheek, met info, vakken, labels,
   weblinks en bestanden van je pc, eigen labels maken, en lesfiches naar de
@@ -30,8 +30,10 @@ Smartschool-account. Je vraagt het gewoon in een gesprek:
   Een toets of taak naar de prullenbak van de
   planner verplaatsen. Afspraken in je eigen planner zetten, zoals een
   examentoezicht, met lokalen en plaatsen, gewoon of privé, ze aanpassen en
-  weer naar de prullenbak van de planner verplaatsen. Telkens pas nadat
-  jij het goedgekeurd hebt. De
+  weer naar de prullenbak van de planner verplaatsen. Eigen to-do's in je
+  planner zetten, aanpassen en naar de prullenbak van de planner
+  verplaatsen. Telkens pas nadat jij het goedgekeurd hebt. Een to-do
+  afvinken als gedaan, of weer als niet gedaan, als je dat vraagt. De
   leerdoelen bekijken (de eindtermen, de leerplannen levensbeschouwing en de
   minidatabanken van je school), en welke een lesfiche of een les heeft. De
   leerdoelen van een lesfiche of een eigen les instellen, pas nadat jij het

@@ -141,6 +141,9 @@ void main() {
       'trash_assignment',
       'plan_appointment',
       'trash_appointment',
+      'plan_todo',
+      'mark_todo',
+      'trash_todo',
       'plan_lesson_cluster',
       'list_planned_lesson_clusters',
       'trash_planned_lesson_cluster',
@@ -481,6 +484,7 @@ void main() {
           'lesson_clusters',
           'lesson_cluster_moments',
           'appointments',
+          'todos',
           'lesson_free_days',
           'other',
         ],
@@ -544,6 +548,11 @@ void main() {
       // trash finds it gone, as for an assignment.
       ('plan_appointment', false),
       ('trash_appointment', false),
+      // An own to-do (#238): a second plan adds it twice; a second trash
+      // finds it gone, as for an appointment. Marking it (mark_todo) is
+      // checked below: it is undone by marking the other way.
+      ('plan_todo', false),
+      ('trash_todo', false),
       // A lesson cluster planned for classes (#196): a second plan plans it
       // twice; a second trash finds it gone, as for an assignment.
       ('plan_lesson_cluster', false),
@@ -760,6 +769,42 @@ void main() {
       tools['trash_appointment']!['description'],
       contains('restored from the planner\'s trash in Smartschool'),
     );
+    // The own to-do's (#238): added at a time or over whole days, marked as
+    // done or not done, and moved to the planner's trash by id. Like marking
+    // messages read, a mark is undone by marking the other way: not
+    // destructive, so Claude Desktop does not ask approval for it.
+    final planTodoSchema = tools['plan_todo']!['inputSchema'] as Map;
+    expect(planTodoSchema['required'], ['name', 'from']);
+    expect((planTodoSchema['properties'] as Map).keys, [
+      'name',
+      'from',
+      'until',
+      'public_info',
+    ]);
+    expect(
+      tools['plan_todo']!['description'],
+      contains('Unlike an appointment it has no privacy setting'),
+    );
+    expect(tools['mark_todo']!['annotations'], {
+      'title': isA<String>(),
+      'readOnlyHint': false,
+      'destructiveHint': false,
+      'idempotentHint': true,
+      'openWorldHint': true,
+    });
+    final markTodoSchema = tools['mark_todo']!['inputSchema'] as Map;
+    expect(markTodoSchema['required'], ['id', 'done']);
+    expect((markTodoSchema['properties'] as Map)['done'], {
+      'type': 'boolean',
+      'description': isA<String>(),
+    });
+    final trashTodoSchema = tools['trash_todo']!['inputSchema'] as Map;
+    expect(trashTodoSchema['required'], ['id']);
+    expect((trashTodoSchema['properties'] as Map).keys, ['id']);
+    expect(
+      tools['trash_todo']!['description'],
+      contains('restored from the planner\'s trash in Smartschool'),
+    );
 
     await server.stop();
     expect(await server.stderr, contains('serving MCP on stdio'));
@@ -831,7 +876,7 @@ void main() {
     await server.initialize();
 
     final tools = (await server.request('tools/list'))['tools'] as List;
-    expect(tools, hasLength(99));
+    expect(tools, hasLength(102));
     expect(
       [for (final tool in tools) (tool as Map)['name']],
       containsAll([
@@ -905,7 +950,7 @@ void main() {
         await server.initialize();
 
         final tools = await listTools(server);
-        expect(tools, hasLength(81));
+        expect(tools, hasLength(84));
         expect([
           for (final tool in tools) tool['name'],
         ], everyElement(isNot(isIn(skoreTools))));
@@ -943,8 +988,8 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(89));
-      expect([for (final tool in tools.skip(81)) tool['name']], skoreTools);
+      expect(tools, hasLength(92));
+      expect([for (final tool in tools.skip(84)) tool['name']], skoreTools);
       final byName = {for (final tool in tools) tool['name']: tool};
       for (final name in skoreReads) {
         expect(byName[name]!['annotations'], {
@@ -1137,7 +1182,7 @@ void main() {
         await server.initialize();
 
         final tools = await listTools(server);
-        expect(tools, hasLength(81));
+        expect(tools, hasLength(84));
         expect([
           for (final tool in tools) tool['name'],
         ], everyElement(isNot(isIn(presenceTools))));
@@ -1176,8 +1221,8 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(85));
-      expect([for (final tool in tools.skip(81)) tool['name']], presenceTools);
+      expect(tools, hasLength(88));
+      expect([for (final tool in tools.skip(84)) tool['name']], presenceTools);
       final byName = {for (final tool in tools) tool['name']: tool};
       for (final name in presenceReads) {
         expect(byName[name]!['annotations'], {
@@ -1373,10 +1418,10 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(93));
-      expect([for (final tool in tools.skip(89)) tool['name']], presenceTools);
+      expect(tools, hasLength(96));
+      expect([for (final tool in tools.skip(92)) tool['name']], presenceTools);
       expect([
-        for (final tool in tools.skip(81).take(8)) tool['name'],
+        for (final tool in tools.skip(84).take(8)) tool['name'],
       ], _teachersAsSubject.toList());
 
       await server.stop();
@@ -1412,7 +1457,7 @@ void main() {
         await server.initialize();
 
         final tools = await listTools(server);
-        expect(tools, hasLength(81));
+        expect(tools, hasLength(84));
         expect([
           for (final tool in tools) tool['name'],
         ], everyElement(isNot(isIn(lvsTools))));
@@ -1464,8 +1509,8 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(87));
-      expect([for (final tool in tools.skip(81)) tool['name']], lvsTools);
+      expect(tools, hasLength(90));
+      expect([for (final tool in tools.skip(84)) tool['name']], lvsTools);
       final byName = {for (final tool in tools) tool['name']: tool};
       for (final name in lvsTools) {
         expect(byName[name]!['annotations'], {
@@ -1649,10 +1694,10 @@ void main() {
       await server.initialize();
 
       final tools = await listTools(server);
-      expect(tools, hasLength(99));
-      expect([for (final tool in tools.skip(93)) tool['name']], lvsTools);
+      expect(tools, hasLength(102));
+      expect([for (final tool in tools.skip(96)) tool['name']], lvsTools);
       expect(
-        [for (final tool in tools.skip(89).take(4)) tool['name']],
+        [for (final tool in tools.skip(92).take(4)) tool['name']],
         [
           'list_presence_classes',
           'list_class_presences',
@@ -1661,7 +1706,7 @@ void main() {
         ],
       );
       expect([
-        for (final tool in tools.skip(81).take(8)) tool['name'],
+        for (final tool in tools.skip(84).take(8)) tool['name'],
       ], _teachersAsSubject.toList());
 
       await server.stop();
@@ -2201,6 +2246,26 @@ void main() {
         'trash_appointment',
         {'id': 'planned-meetings/4069/225c0b54-0000-4000-8000-000000000000'},
       ),
+      // The own to-do's (#238).
+      (
+        'plan_todo',
+        {
+          'name': 'Rapportcommentaren nalezen',
+          'from': '2027-01-20 10:00',
+          'public_info': 'Klas 5A',
+        },
+      ),
+      (
+        'mark_todo',
+        {
+          'id': 'planned-to-dos/4069/225c0b54-0000-4000-8000-000000000000',
+          'done': true,
+        },
+      ),
+      (
+        'trash_todo',
+        {'id': 'planned-to-dos/4069/225c0b54-0000-4000-8000-000000000000'},
+      ),
       // The learning goals (#186).
       ('list_curricula', {'query': 'eindtermen'}),
       (
@@ -2435,6 +2500,32 @@ void main() {
         'trash_appointment',
         {'id': 'planned-lessons/4069/225c0b54-0000-4000-8000-000000000000'},
         'is a lesson, not an appointment',
+      ),
+      (
+        'plan_todo',
+        {'name': 'Rapportcommentaren nalezen', 'from': 'woensdag'},
+        '"woensdag" is not. Nothing was sent.',
+      ),
+      (
+        'mark_todo',
+        {
+          'id': 'planned-lessons/4069/225c0b54-0000-4000-8000-000000000000',
+          'done': true,
+        },
+        'is a lesson, not a to-do',
+      ),
+      (
+        'edit_planned_element',
+        {
+          'id': 'planned-to-dos/4069/225c0b54-0000-4000-8000-000000000000',
+          'private_info': 'Notities',
+        },
+        'private_info is not for a to-do',
+      ),
+      (
+        'trash_todo',
+        {'id': 'planned-meetings/4069/225c0b54-0000-4000-8000-000000000000'},
+        'is an appointment, not a to-do',
       ),
     ]) {
       final (isError, text) = await server.callTool(tool, arguments: arguments);

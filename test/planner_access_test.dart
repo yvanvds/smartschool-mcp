@@ -30,6 +30,7 @@ PlannedElement _element({
   PlannerAssignmentType? assignmentType,
   List<PlannerLocation> locations = const [],
   bool? isPrivate,
+  String? resolvedStatus,
 }) => PlannedElement(
   id: _uuid,
   platformId: 4069,
@@ -46,6 +47,7 @@ PlannedElement _element({
   assignmentType: assignmentType,
   locations: locations,
   isPrivate: isPrivate,
+  resolvedStatus: resolvedStatus,
 );
 
 /// A planner that only reads the school's assignment types, each time with
@@ -958,6 +960,41 @@ void main() {
         expect(formatElementKind(element), text, reason: '$isPrivate');
         expect(PlannedElementKind.of(element), PlannedElementKind.appointment);
       }
+    });
+
+    test('marks a done to-do, not one that is not done or has no status '
+        '(#238), and counts to-do\'s by their own kind', () {
+      DateTime at(int hour) => DateTime(2026, 10, 5, hour);
+      for (final (status, text, done) in [
+        ('resolved', 'to-do (done)', 'yes'),
+        ('unresolved', 'to-do', 'no'),
+        (null, 'to-do', null),
+      ]) {
+        final element = _element(
+          type: 'planned-to-dos',
+          from: at(8),
+          to: at(9),
+          resolvedStatus: status,
+        );
+        expect(formatElementKind(element), text, reason: '$status');
+        expect(formatToDoDone(element), done, reason: '$status');
+        expect(PlannedElementKind.of(element), PlannedElementKind.toDo);
+      }
+      // An assignment has a status too, but is not a to-do.
+      expect(
+        formatToDoDone(
+          _element(
+            type: 'planned-assignments',
+            from: at(8),
+            to: at(9),
+            resolvedStatus: 'resolved',
+          ),
+        ),
+        isNull,
+      );
+      expect(PlannedElementKind.toDo.count(1), '1 to-do');
+      expect(PlannedElementKind.toDo.count(2), "2 to-do's");
+      expect(hasSingleInfo(PlannedElementType.toDo), isTrue);
     });
 
     test('names the type of an assignment, and the planner type of any '

@@ -17,7 +17,7 @@ ServerTool readPlannedElementTool(SmartschoolSession session) => ServerTool(
     description:
         'Reads one element of the Smartschool planner (a lesson, an '
         'assignment, an empty lesson hour, a planned lesson cluster or one '
-        'of its moments, an appointment, a lesson-free day, …) '
+        'of its moments, an appointment, a to-do, a lesson-free day, …) '
         'in full, by the id list_planner shows. Gives what its list line '
         'says, one field per line (each room with its planner id, and the '
         'places, free texts that are not a room of the school), plus its '
@@ -33,7 +33,8 @@ ServerTool readPlannedElementTool(SmartschoolSession session) => ServerTool(
         'linked to them) and the lesfiches planned; for a lesson cluster '
         'moment its planned lesson cluster, with its id; for an appointment '
         'its privacy (a private one is hidden from others who can see the '
-        'planner) and its one info, without pupils. Public info is '
+        'planner) and its one info, without pupils; for a to-do whether it is '
+        'done and its one info. Public info is '
         'what pupils see. Private '
         'info is hidden from pupils, but it is not private to its author: '
         'colleagues who can see the element read it too. The detail is up '

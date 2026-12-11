@@ -13,9 +13,9 @@ Je vraagt het gewoon in een gesprek:
   zetten, en mappen, bestanden of weblinks naar de prullenbak van Intradesk
   verplaatsen. Telkens pas nadat jij het goedgekeurd hebt.
 - **Planner:** je eigen planner bekijken, en die van klassen, collega's en
-  lokalen: lessen, toetsen en taken, afspraken en lege lesuren. Per dag
-  zien welke toetsen en taken een klas al heeft, om een moment voor een
-  nieuwe toets te kiezen, en die toets of taak dan plannen. Je lesfiches uit de module
+  lokalen: lessen, toetsen en taken, afspraken, je eigen to-do's en lege
+  lesuren. Per dag zien welke toetsen en taken een klas al heeft, om een
+  moment voor een nieuwe toets te kiezen, en die toets of taak dan plannen. Je lesfiches uit de module
   Lesfiches lezen, met hun weblinks en bijlagen, en lesfiches maken,
   kopiëren en aanpassen in je eigen bibliotheek, met info, vakken, labels,
   weblinks en bestanden van je pc, eigen labels maken, en lesfiches naar de
@@ -30,8 +30,10 @@ Je vraagt het gewoon in een gesprek:
   Een toets of taak naar de prullenbak van de
   planner verplaatsen. Afspraken in je eigen planner zetten, zoals een
   examentoezicht, met lokalen en plaatsen, gewoon of privé, ze aanpassen en
-  weer naar de prullenbak van de planner verplaatsen. Telkens pas nadat
-  jij het goedgekeurd hebt. De
+  weer naar de prullenbak van de planner verplaatsen. Eigen to-do's in je
+  planner zetten, aanpassen en naar de prullenbak van de planner
+  verplaatsen. Telkens pas nadat jij het goedgekeurd hebt. Een to-do
+  afvinken als gedaan, of weer als niet gedaan, als je dat vraagt. De
   leerdoelen bekijken (de eindtermen, de leerplannen levensbeschouwing en de
   minidatabanken van je school), en welke een lesfiche of een les heeft. De
   leerdoelen van een lesfiche of een eigen les instellen, pas nadat jij het
@@ -461,6 +463,16 @@ Vraag het gewoon in je eigen woorden. Een paar voorbeelden:
   Daarna kan Claude de afspraak aanpassen (titel, info, tijd, lokalen en
   plaatsen) of naar de prullenbak van de planner verplaatsen, telkens na
   jouw akkoord.
+- "Zet rapportcommentaren nalezen op mijn to-do-lijst voor woensdag."
+  Claude toont de dag en het uur (of de hele dag), de titel en de info van
+  de to-do, en wacht op jouw akkoord. Niemand anders zit in een to-do en
+  niemand krijgt een bericht. Of de mensen die jouw planner mogen bekijken
+  je to-do's ook zien, is niet nagegaan: zet er dus niets in wat zij niet
+  mogen lezen. Zeg je later "Vink rapportcommentaren nalezen af", dan vinkt
+  Claude de to-do af als gedaan, zonder eerst te vragen: dat zet je even
+  makkelijk terug op niet gedaan. De titel en de info aanpassen, of de to-do
+  naar de prullenbak van de planner verplaatsen, doet Claude na jouw
+  akkoord.
 
 ### Puntenboek
 
@@ -773,12 +785,14 @@ Claude waar het bestand staat: open het zelf, of sleep het in het gesprek.
   vervangt een eigen les door een lesfiche als je dat vraagt, bewaart een
   les als lesfiche en verplaatst je toetsen en taken naar de prullenbak.
   Ze zet afspraken in je planner, past ze aan en verplaatst ze naar de
-  prullenbak. Een toets of taak aankondigen, ze uit de prullenbak
+  prullenbak. Ze zet ook eigen to-do's in je planner, vinkt ze af, past ze
+  aan en verplaatst ze naar de prullenbak. Een toets of taak aankondigen, ze uit de prullenbak
   terugzetten of voor altijd verwijderen kan ze niet: dat doe je zelf in
   Smartschool. Een afspraak met andere deelnemers (die krijgen een
   uitnodiging), een herhaalde afspraak, een afspraak van iemand anders, het
   reserveren van een lokaal en een afspraak achteraf privé of gewoon maken
-  kan ze evenmin. In de
+  kan ze evenmin, en een to-do naar een andere dag verplaatsen, er een
+  herinnering bij zetten of hem bovenaan vastzetten ook niet. In de
   module Lesfiches leest ze je lesfiches, maakt en past ze lesfiches aan in
   je eigen bibliotheek, met hun weblinks en bijlagen, en verplaatst ze
   lesfiches naar de prullenbak en zet ze eruit terug; ze kopieert
