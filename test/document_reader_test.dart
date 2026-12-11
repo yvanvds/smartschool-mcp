@@ -367,11 +367,15 @@ void main() {
     });
 
     test('gives up after the timeout', () async {
+      // A read stuck in its synchronous work never finishes, so the timeout
+      // wins every time; a real file raced the timer, and sometimes won
+      // (#243).
       final content = await readDocument(
         samplePdf([
           ['Pagina 1'],
         ]),
         timeout: Duration.zero,
+        read: _readsForever,
       );
 
       expect(
@@ -380,4 +384,10 @@ void main() {
       );
     });
   });
+}
+
+/// A reader for [readDocument] that never returns: it runs in the reading
+/// isolate until the timeout stops that isolate.
+DocumentContent _readsForever(Uint8List bytes, {String? name, int? maxChars}) {
+  while (true) {}
 }
