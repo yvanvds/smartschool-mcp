@@ -11,6 +11,8 @@
 library;
 
 import 'package:dart_mcp/client.dart';
+import 'package:flutter_smartschool/flutter_smartschool.dart';
+import 'package:smartschool_mcp/src/messages/my_groups.dart';
 import 'package:smartschool_mcp/src/session.dart';
 import 'package:smartschool_mcp/src/tools/add_my_group_members_tool.dart';
 import 'package:smartschool_mcp/src/tools/create_my_group_tool.dart';
@@ -169,6 +171,10 @@ void main() {
         ),
         contains('never choose for them'),
         contains('not a co-account, not a group or a class'),
+        contains(
+          'A co-account, a parent\'s account of a pupil, cannot be added: '
+          'Smartschool would add the pupil in its place.',
+        ),
       ),
     );
     expect(
@@ -351,13 +357,113 @@ void main() {
       expect(myGroups.writes, isEmpty);
     });
 
+    group('a co-account (a parent\'s account of a pupil, dartschool#256)', () {
+      /// The pupil Sven Lamber's two co-accounts, which the compose search
+      /// finds with his name, user id and platform.
+      const coaccounts = [
+        FakeRecipient.user(
+          'Sven Lamber',
+          id: 900011,
+          className: '5GZ',
+          coaccount: 1,
+          coaccountName: 'Moeder',
+        ),
+        FakeRecipient.user(
+          'Sven Lamber',
+          id: 900011,
+          className: '5GZ',
+          coaccount: 2,
+          coaccountName: 'Vader',
+        ),
+      ];
+
+      setUp(() => server.mailbox.directory.addAll(coaccounts));
+
+      test('is refused in plain words before anything is sent, and the pupil '
+          'is not added in its place', () async {
+        expect(
+          await error('add_my_group_members', {
+            'group_id': 900501,
+            'people': [
+              'Lien Dewit (user 900013)',
+              'Sven Lamber (user 900011, co-account 1)',
+            ],
+          }),
+          '"Sven Lamber (user 900011, co-account 1)" names a co-account (a '
+          'parent\'s account of a pupil), which cannot be added to an own '
+          'group: Smartschool\'s member picker takes a person by user id and '
+          'platform only, which a co-account shares with the pupil\'s own '
+          'account, so it would add the pupil in its place. Leave it out, and '
+          'tell the user. Pass the pupil\'s own account, like "Sven Lamber '
+          '(user 146)", only if the user meant the pupil. Nothing was sent.',
+        );
+        expect(server.requests, isEmpty);
+        expect(membersOf(900501), hasLength(3));
+      });
+
+      test('is not named by the pupil\'s name alone: that names the pupil\'s '
+          'own account', () async {
+        expect(
+          await ok('add_my_group_members', {
+            'group_id': 900501,
+            'people': ['Sven Lamber'],
+          }),
+          'Added 1 person to your own group "Projectwerk 5A" (group 900501); '
+          'it now has 4 members:\n'
+          '- Sven Lamber (user 900011) | 5GZ',
+        );
+        expect(membersOf(900501), contains('Sven Lamber 900011'));
+      });
+
+      test(
+        'that reaches the library is refused by it before anything is '
+        'sent: withMyGroupWrite, which every member write goes through, '
+        'passes the refusal on in words, not as an unexpected error',
+        () async {
+          final refusal = withMyGroupWrite(
+            session,
+            (groups, client) async {
+              final own = findMyGroup(await groups.list(), 900501);
+              final messages = MessagesService(client);
+              final MessageSearchUser coaccount;
+              try {
+                final (users, _) = await messages.searchRecipientsForCompose(
+                  'Sven Lamber',
+                );
+                coaccount = users.singleWhere((user) => user.userLt == 1);
+              } finally {
+                await messages.dispose();
+              }
+              expect(coaccount.otherSchool, isFalse);
+              return groups.addMembers(own, [coaccount]);
+            },
+            what: 'the addition of people to own group 900501',
+            nothingDone: 'Nothing was changed.',
+          );
+          await expectLater(
+            refusal,
+            throwsA(
+              isA<ToolError>().having(
+                (error) => error.message,
+                'message',
+                allOf(
+                  startsWith(
+                    'The addition of people to own group 900501 was refused '
+                    'before it was sent: User 900011 is a co-account',
+                  ),
+                  endsWith(' Nothing was changed.'),
+                ),
+              ),
+            ),
+          );
+          expect(myGroups.writes, isEmpty);
+          expect(membersOf(900501), hasLength(3));
+        },
+      );
+    });
+
     for (final (entry, refusal) in [
       ('5GZ (group 298)', '"5GZ (group 298)" names a group, not a person'),
-      (
-        'Sven Lamber (user 900011, co-account 1)',
-        '"Sven Lamber (user 900011, co-account 1)" names a co-account (the '
-            'account of a parent)',
-      ),
       (
         'Ned Flanders (user 2231, platform 5810)',
         '"Ned Flanders (user 2231, platform 5810)" names a person of another '

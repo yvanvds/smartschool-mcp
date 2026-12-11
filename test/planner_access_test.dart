@@ -28,6 +28,9 @@ PlannedElement _element({
   bool deadline = false,
   List<PlannerUser> organisers = const [],
   PlannerAssignmentType? assignmentType,
+  List<PlannerLocation> locations = const [],
+  bool? isPrivate,
+  String? resolvedStatus,
 }) => PlannedElement(
   id: _uuid,
   platformId: 4069,
@@ -42,6 +45,9 @@ PlannedElement _element({
   ),
   organiserUsers: organisers,
   assignmentType: assignmentType,
+  locations: locations,
+  isPrivate: isPrivate,
+  resolvedStatus: resolvedStatus,
 );
 
 /// A planner that only reads the school's assignment types, each time with
@@ -754,7 +760,7 @@ void main() {
           '0.4.8: changed in Smartschool itself', () {
         final meeting = element(type: 'planned-meetings', name: 'Overleg');
         const summary =
-            'meeting "Overleg" on Friday 2026-11-20 13:00–13:50 (6A1, '
+            'appointment "Overleg" on Friday 2026-11-20 13:00–13:50 (6A1, '
             'informatica)';
         expect(
           refused(PlannerWriteRefusalReason.sharedMeeting, element: meeting),
@@ -910,8 +916,8 @@ void main() {
   });
 
   group('formatElementKind', () {
-    test('names a meeting and a lesson-free day (#94), and counts them by '
-        'their own kind', () {
+    test('names an appointment and a lesson-free day (#94, #237), and '
+        'counts them by their own kind', () {
       DateTime at(int hour) => DateTime(2026, 10, 5, hour);
       for (final (type, kind, text) in [
         ('planned-lessons', PlannedElementKind.lesson, 'lesson'),
@@ -920,7 +926,7 @@ void main() {
           PlannedElementKind.emptyLessonHour,
           'empty lesson hour',
         ),
-        ('planned-meetings', PlannedElementKind.meeting, 'meeting'),
+        ('planned-meetings', PlannedElementKind.appointment, 'appointment'),
         (
           'planned-lesson-free-days',
           PlannedElementKind.lessonFreeDay,
@@ -931,10 +937,64 @@ void main() {
         expect(formatElementKind(element), text, reason: type);
         expect(PlannedElementKind.of(element), kind, reason: type);
       }
-      expect(PlannedElementKind.meeting.count(1), '1 meeting');
-      expect(PlannedElementKind.meeting.count(2), '2 meetings');
+      expect(PlannedElementKind.appointment.count(1), '1 appointment');
+      expect(PlannedElementKind.appointment.count(2), '2 appointments');
       expect(PlannedElementKind.lessonFreeDay.count(2), '2 lesson-free days');
       expect(PlannedElementKind.other.count(2), '2 other');
+    });
+
+    test('marks a private appointment, not a standard one or one without a '
+        'privacy (#237)', () {
+      DateTime at(int hour) => DateTime(2026, 10, 5, hour);
+      for (final (isPrivate, text) in [
+        (true, 'appointment (private)'),
+        (false, 'appointment'),
+        (null, 'appointment'),
+      ]) {
+        final element = _element(
+          type: 'planned-meetings',
+          from: at(8),
+          to: at(9),
+          isPrivate: isPrivate,
+        );
+        expect(formatElementKind(element), text, reason: '$isPrivate');
+        expect(PlannedElementKind.of(element), PlannedElementKind.appointment);
+      }
+    });
+
+    test('marks a done to-do, not one that is not done or has no status '
+        '(#238), and counts to-do\'s by their own kind', () {
+      DateTime at(int hour) => DateTime(2026, 10, 5, hour);
+      for (final (status, text, done) in [
+        ('resolved', 'to-do (done)', 'yes'),
+        ('unresolved', 'to-do', 'no'),
+        (null, 'to-do', null),
+      ]) {
+        final element = _element(
+          type: 'planned-to-dos',
+          from: at(8),
+          to: at(9),
+          resolvedStatus: status,
+        );
+        expect(formatElementKind(element), text, reason: '$status');
+        expect(formatToDoDone(element), done, reason: '$status');
+        expect(PlannedElementKind.of(element), PlannedElementKind.toDo);
+      }
+      // An assignment has a status too, but is not a to-do.
+      expect(
+        formatToDoDone(
+          _element(
+            type: 'planned-assignments',
+            from: at(8),
+            to: at(9),
+            resolvedStatus: 'resolved',
+          ),
+        ),
+        isNull,
+      );
+      expect(PlannedElementKind.toDo.count(1), '1 to-do');
+      expect(PlannedElementKind.toDo.count(2), "2 to-do's");
+      expect(hasSingleInfo(PlannedElementType.toDo), isTrue);
     });
 
     test('names the type of an assignment, and the planner type of any '
@@ -991,6 +1051,62 @@ void main() {
       '10:20–11:10 | lesson | by Jan Peeters, Wim Willems | id '
       'planned-lessons/4069/$_uuid',
     );
+  });
+
+  group('elementLocations (#237)', () {
+    const room101 = PlannerLocation(
+      id: '10000000-0000-4000-8000-000000000101',
+      platformId: 4069,
+      title: '101',
+      type: 'mini-db-item',
+    );
+    const room102 = PlannerLocation(
+      id: '10000000-0000-4000-8000-000000000102',
+      platformId: 4069,
+      title: ' 102 ',
+      type: 'mini-db-item',
+    );
+    PlannedElement at(List<PlannerLocation> locations) => _element(
+      type: 'planned-meetings',
+      name: 'Toezicht',
+      from: DateTime(2026, 10, 5, 10, 20),
+      to: DateTime(2026, 10, 5, 11, 10),
+      locations: locations,
+    );
+
+    test('names rooms as rooms and text locations as places, not rooms', () {
+      for (final (locations, text) in [
+        (const <PlannerLocation>[], null),
+        ([room101], 'room 101'),
+        ([room101, room102], 'rooms 101, 102'),
+        ([const PlannerLocation.text('Sporthal')], 'place Sporthal'),
+        (
+          [
+            const PlannerLocation.text('Sporthal'),
+            const PlannerLocation.text('Eetzaal 2'),
+          ],
+          'places Sporthal, Eetzaal 2',
+        ),
+        (
+          [const PlannerLocation.text('Sporthal'), room101],
+          'room 101, place Sporthal',
+        ),
+        // A location without a text says nothing.
+        ([const PlannerLocation.text(' ')], null),
+      ]) {
+        expect(elementLocations(at(locations)), text, reason: '$locations');
+      }
+    });
+
+    test('the list line of an appointment with a room and a place', () {
+      expect(
+        formatElementLine(
+          at([const PlannerLocation.text('Sporthal'), room101]),
+        ),
+        '10:20–11:10 | appointment | Toezicht | room 101, place Sporthal | id '
+        'planned-meetings/4069/$_uuid',
+      );
+    });
   });
 
   test('formatElementSummary names the kind, the name, when, the classes '
@@ -1064,6 +1180,29 @@ void main() {
       expect(plannerName(fakeLessonRoom, elements), '103');
       expect(plannerName(PlannerCalendar.group('4069_9'), elements), isNull);
       expect(plannerName(PlannerCalendar.group('4069_2003'), const []), isNull);
+    });
+
+    test('names a room after an element that also has a place, which has no '
+        'planner (#237)', () {
+      final withPlace = PlannerService.parsePlannedElements([
+        {
+          ...fakeLesson.listJson(),
+          'locations': [
+            {
+              'type': 'text',
+              'text': 'Sporthal',
+              'platformId': 4069,
+              'platformName': 'Springfield Academy',
+            },
+            fakeRoom103.toJson(),
+          ],
+        },
+      ]);
+      expect(plannerName(fakeLessonRoom, withPlace), '103');
+      expect(
+        plannerName(PlannerCalendar.location('4069_unknown'), withPlace),
+        isNull,
+      );
     });
   });
 
@@ -1211,6 +1350,68 @@ void main() {
           '- opgave.pdf | visible to pupils: from the end of the assignment\n',
         ),
       );
+    });
+
+    test('names the rooms, each with its planner, apart from the places '
+        '(#237)', () {
+      final text = formatElementDetail(
+        detail({
+          'locations': [
+            {
+              'type': 'text',
+              'text': 'Sporthal',
+              'platformId': 4069,
+              'platformName': 'Springfield Academy',
+            },
+            fakeRoom103.toJson(),
+            fakeRoom101.toJson(),
+          ],
+        }),
+      );
+      expect(
+        text,
+        contains(
+          '\nRooms: 103 (${fakeRoom103.planner}), 101 '
+          '(${fakeRoom101.planner})\nPlace: Sporthal\n',
+        ),
+      );
+      expect(text, isNot(contains('Privacy')));
+    });
+
+    test('an appointment: its privacy, and its one info, not what pupils '
+        'see (#237)', () {
+      for (final (privacy, line) in [
+        (
+          'standard',
+          'Privacy: standard (everyone who can see the planners it is in '
+              'sees it)',
+        ),
+        (
+          'private',
+          'Privacy: private (hidden from others who can see the planners it '
+              'is in)',
+        ),
+      ]) {
+        final text = formatElementDetail(
+          PlannedElementDetail.fromJson(
+            FakePlannedElement(
+              id: 'e0000000-0000-4000-8000-0000000000c1',
+              type: 'planned-meetings',
+              name: 'Toezicht examens',
+              from: plannerTime(2027, 1, 18, 13, 40),
+              to: plannerTime(2027, 1, 18, 15, 20),
+              organisers: const [FakePlannerUser.me],
+              places: const ['Eetzaal 2'],
+              privacy: privacy,
+              publicInfo: '<p>Lokaal 612</p>',
+            ).detailJson(),
+          ),
+        );
+        expect(text, contains('\nPlace: Eetzaal 2\n$line\n'), reason: privacy);
+        expect(text, endsWith('\n\nInfo:\nLokaal 612'), reason: privacy);
+        expect(text, isNot(contains('pupils')), reason: privacy);
+        expect(text, isNot(contains('Private info')), reason: privacy);
+      }
     });
 
     test('has no lines for lists the planner leaves out, or that are '

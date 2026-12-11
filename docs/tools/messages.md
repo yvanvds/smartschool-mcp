@@ -163,11 +163,12 @@ name that exactly one person has. The tool looks every person up again, as
 `send_message` does, and changes nothing when one does not name exactly one
 person: it then lists who Smartschool finds, for you to choose. Only people
 of your own school, by their own account: not a co-account (a parent's
-account), not a group or a class, and not a person of another school of the
-school group. Someone who is in the group already is reported, not added
-again. The result gives the number of members after the change. Asks for
-approval; Claude shows you the group and every person to add, with their
-class, first.
+account of a pupil: Smartschool would add the pupil in its place), not a
+group or a class, and not a person of another school of the school group.
+Someone who is in the group already is reported, not added again. The
+result gives the number of members after the change. Asks for approval;
+Claude shows you the group and every person to add, with their class,
+first.
 
 ### `remove_my_group_members`
 
@@ -426,7 +427,8 @@ gone, with its member list.
 ### How `add_my_group_members` and `remove_my_group_members` work
 
 They change the members of a group with `MyGroupsService.addMembers` and
-`removeMember` (flutter_smartschool 0.4.6, yvanvds/dartschool#253). Each
+`removeMember` (flutter_smartschool 0.4.6, yvanvds/dartschool#253; the
+refusal of a co-account since 0.4.8, yvanvds/dartschool#256). Each
 reads the list of own groups first, and refuses an id that is not in it with
 the groups there are, as `read_my_group` does; then the group's members
 (`members()`). The library also offers `setMembers` and `clearMembers`,
@@ -444,14 +446,21 @@ people stops the call with who the search finds (`listCandidates`, shared
 with `send_message`); so does a person of another school
 (`MessageSearchUser.otherSchool` true) or of a school Smartschool does not
 say (`null`): the library refuses both (`ArgumentError`), as adding them was
-not tried. A co-account has the pupil's user id and platform, and the
-library would add the pupil in its place (yvanvds/dartschool#256): the tool
-refuses it itself until that is settled (#234). A group with a member that
-is not a person (a class or a group added in Smartschool) is refused in
-plain words, as the library refuses to change it; so is a person with the
-user id of a member of another school, whom the members page cannot tell
-apart. Someone who is a member already is reported and left out; when no
-one is left, nothing is sent. The others go to `addMembers` at once: the
+not tried. A co-account (`userLT` 1 or 2, a parent's account of a pupil)
+has the pupil's user id and platform, all that Smartschool's member picker
+takes, so it would add the pupil in its place: the library refuses it
+(`ArgumentError`, yvanvds/dartschool#256). The tool refuses a reference to
+a co-account itself, before anything is looked up, in words that say what
+to pass instead (#234), and a name alone never matches one, as a pupil's
+co-accounts carry the pupil's name. Should one of these still reach
+`addMembers`, the library's `ArgumentError` comes through `withMyGroupWrite`
+as a refusal before sending ("was refused before it was sent: …"), not as
+an unexpected error. A group with a member that is not a person (a class
+or a group added in Smartschool) is refused in plain words, as the library
+refuses to change it; so is a person with the user id of a member of
+another school, whom the members page cannot tell apart. Someone who is a
+member already is reported and left out; when no one is left, nothing is
+sent. The others go to `addMembers` at once: the
 library reads the members page and the picker's selection (for each
 member's platform), sends the picker the whole new selection (`confirm
 Selection`: the current members and the new ones, since the selection

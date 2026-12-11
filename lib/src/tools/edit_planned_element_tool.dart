@@ -2,18 +2,23 @@ import 'package:dart_mcp/server.dart';
 import 'package:flutter_smartschool/flutter_smartschool.dart';
 
 import '../goals/goals.dart';
+import '../planner/appointments.dart';
 import '../planner/planner_access.dart';
 import '../planner/planner_format.dart';
 import '../planner/planner_writes.dart';
+import '../planner/todos.dart';
 import '../problems.dart';
 import '../session.dart';
 import 'server_tool.dart';
 
 /// `edit_planned_element`: changes the name, the public info and/or the
-/// private info of a lesson or an assignment in the user's own planner, and
-/// the learning goals of a lesson (`PlannerService.changeGoals`,
+/// private info of a lesson or an assignment in the user's own planner, the
+/// learning goals of a lesson (`PlannerService.changeGoals`,
 /// dartschool#226; #187): checked with the goal selector first
-/// ([checkGoals]), and named in the result when they change.
+/// ([checkGoals]), and named in the result when they change; and the name,
+/// info, time, rooms and places of an own appointment (#237:
+/// `rescheduleMeeting` and `changeMeetingLocations`, dartschool#266, #268);
+/// and the name and info of an own to-do (#238, dartschool#267).
 ///
 /// Pupils see a new name and public info at once, so the tool is marked
 /// destructive (for Claude Desktop to ask for approval before every call).
@@ -22,18 +27,25 @@ import 'server_tool.dart';
 ServerTool editPlannedElementTool(SmartschoolSession session) => ServerTool(
   definition: Tool(
     name: 'edit_planned_element',
-    title: 'Change a lesson or assignment in the Smartschool planner',
+    title:
+        'Change a lesson, assignment, appointment or to-do in the '
+        'Smartschool planner',
     description:
         'Changes the name, the public info (what pupils see) and/or the '
         'private info of a lesson or an assignment in the user\'s own '
-        'Smartschool planner, and the learning goals of a lesson, by the id '
-        'list_planner shows. Give only what changes, at least one of name, '
-        'public_info, private_info and goals. Only '
+        'Smartschool planner, the learning goals of a lesson, the name, info '
+        '(public_info), time, rooms and places of an appointment, and the '
+        'name and info (public_info) of a to-do, by the id list_planner '
+        'shows. Give only what changes, at least one of '
+        'name, public_info, private_info, goals, from and until, rooms and '
+        'places. Only '
         'the user\'s own planner can be changed: list_planner also shows '
-        'colleagues\' lessons and assignments, and this tool refuses those. '
+        'colleagues\' lessons and assignments, and appointments others '
+        'planned, and this tool refuses those. '
         'Pupils see a new name and public info at once. Before calling this '
         'tool, read the element with read_planned_element, show the user its '
-        'date and time, class and course, and the new name or info, and only '
+        'date and time, class and course, and the new name or info (for an '
+        'appointment also the new time, rooms and places), and only '
         'call it after the user has explicitly confirmed it. For several '
         'elements, one confirmation of the full list is enough; then call '
         'this tool once per element. Private info is hidden from pupils, but '
@@ -46,9 +58,18 @@ ServerTool editPlannedElementTool(SmartschoolSession session) => ServerTool(
         'them. $goalsReplaceNote A goal the goal selector does not know is '
         'refused, and nothing is sent. Of an assignment (a test or task, '
         'such as one planned with plan_assignment) only the name and the '
-        'info change here, not its goals, date, type or classes. The changes '
-        'are made in the order name, public info, private info, goals. The '
-        'result gives the element as saved. '
+        'info change here, not its goals, date, type or classes. An '
+        'appointment (such as one added with plan_appointment) has one info, '
+        'public_info, and no private info or goals; whether it is private '
+        'does not change here. Its time (from and until, as plan_appointment '
+        'takes them), rooms and places change only for an appointment that '
+        'is the user\'s alone: one with other participants or organisers, or '
+        'that repeats, is refused. $appointmentVisibility A to-do (such as '
+        'one added with plan_todo) has one info, public_info, and no private '
+        'info or goals, and its day and time do not change; mark it as done '
+        'with mark_todo. $todoVisibility The changes '
+        'are made in the order name, public info, private info, goals, time, '
+        'rooms and places. The result gives the element as saved. '
         'If the result says a change may or may not have been saved, do not '
         'call this tool again for it: check the element with '
         'read_planned_element and tell the user.',
@@ -56,8 +77,9 @@ ServerTool editPlannedElementTool(SmartschoolSession session) => ServerTool(
       properties: {
         'id': Schema.string(
           description:
-              'The id of a lesson or an assignment of your own planner, as '
-              'list_planner shows it, like planned-lessons/4069/….',
+              'The id of a lesson, an assignment, an appointment or a to-do '
+              'of your own planner, as list_planner shows it, like '
+              'planned-lessons/4069/….',
           minLength: 1,
         ),
         'name': Schema.string(
@@ -66,13 +88,15 @@ ServerTool editPlannedElementTool(SmartschoolSession session) => ServerTool(
         ),
         'public_info': Schema.string(
           description:
-              'The new info pupils see, as plain text; it replaces the whole '
-              'public info. An empty text empties it.',
+              'The new info pupils see (of an appointment or a to-do: its '
+              'info), as plain text; it replaces the whole public info. An '
+              'empty text empties it.',
         ),
         'private_info': Schema.string(
           description:
-              'The new private info, as plain text; it replaces the whole '
-              'private info. An empty text empties it.',
+              'Not for an appointment or a to-do: the new private info, as '
+              'plain text; it replaces the whole private info. An empty text '
+              'empties it.',
         ),
         'goals': goalsSchema(
           description:
@@ -81,11 +105,41 @@ ServerTool editPlannedElementTool(SmartschoolSession session) => ServerTool(
               'shows it; an empty list removes them. To add a goal, pass the '
               'goals read_planned_element shows plus the new one.',
         ),
+        'from': Schema.string(
+          description:
+              'Only for an appointment: its new start, a date and time like '
+              '2027-01-18 13:40, or a day like 2027-01-18 for whole days. '
+              'Pass until with it.',
+        ),
+        'until': Schema.string(
+          description:
+              'Only for an appointment, with from: its new end, a date and '
+              'time like 2027-01-18 15:20; for whole days the last day '
+              '(default: the day of from).',
+        ),
+        'rooms': Schema.list(
+          description:
+              'Only for an appointment: the rooms it gets, in place of all '
+              'its rooms, each by its planner id as search_planners or '
+              'read_planned_element shows it (location/4069_<id>); an empty '
+              'list removes its rooms. Its places stay unless places is given '
+              'too.',
+          items: Schema.string(),
+        ),
+        'places': Schema.list(
+          description:
+              'Only for an appointment: the places it gets (free texts, like '
+              'Eetzaal 2), in place of all its places; an empty list removes '
+              'them. Its rooms stay unless rooms is given too.',
+          items: Schema.string(),
+        ),
       },
       required: ['id'],
     ),
     annotations: ToolAnnotations(
-      title: 'Change a lesson or assignment in the Smartschool planner',
+      title:
+          'Change a lesson, assignment, appointment or to-do in the '
+          'Smartschool planner',
       readOnlyHint: false,
       destructiveHint: true,
       idempotentHint: true,
@@ -100,7 +154,14 @@ enum _Field {
   name('name', 'the name'),
   publicInfo('public_info', 'the public info'),
   privateInfo('private_info', 'the private info'),
-  goals('goals', 'the goals');
+  goals('goals', 'the goals'),
+
+  /// The time of an appointment ([OwnPeriod]).
+  period('from', 'the time'),
+
+  /// The rooms and places of an appointment: a [_LocationsChange] until the
+  /// element is read, then the [PlannerLocation]s it gets.
+  locations('rooms', 'the rooms and places');
 
   const _Field(this.argument, this.label);
 
@@ -112,16 +173,26 @@ enum _Field {
 
   /// Whether this field of [element] has [value] already, as the library
   /// compares it before it sends a change (and sends nothing when it has):
-  /// the name as it is, without the white space around it; an info as HTML,
-  /// so `<br>` is `<br />` ([samePlannerInfo], #222); the goals in any
-  /// order.
+  /// the name as it is, without the white space around it; an info as HTML
+  /// with the library's own comparison, so `<br>` is `<br />`
+  /// ([PlannerService.sameInfo], dartschool#250; #222, #223); the goals in
+  /// any order; a period as the same moments, or the same whole days
+  /// ([isInOwnPeriod]); the locations in any order ([sameLocations]).
   bool has(PlannedElementDetail element, Object value) => switch (this) {
     name => (element.name ?? '').trim() == value,
-    publicInfo => samePlannerInfo(element.publicInfo, value as String),
-    privateInfo => samePlannerInfo(element.privateInfo, value as String),
+    publicInfo => PlannerService.sameInfo(element.publicInfo, value as String),
+    privateInfo => PlannerService.sameInfo(
+      element.privateInfo,
+      value as String,
+    ),
     goals => sameGoals(
       element.goals ?? const [],
       value as List<LearningGoalRef>,
+    ),
+    period => isInOwnPeriod(element, value as OwnPeriod),
+    locations => sameLocations(
+      element.locations,
+      value as List<PlannerLocation>,
     ),
   };
 
@@ -135,42 +206,99 @@ enum _Field {
     publicInfo => planner.changePublicInfo(element, value as String),
     privateInfo => planner.changePrivateInfo(element, value as String),
     goals => planner.changeGoals(element, value as List<LearningGoalRef>),
+    period => planner.rescheduleMeeting(
+      element,
+      from: (value as OwnPeriod).from,
+      to: value.until,
+      wholeDay: value.wholeDay,
+    ),
+    locations => planner.changeMeetingLocations(
+      element,
+      value as List<PlannerLocation>,
+    ),
   };
 }
+
+/// The `rooms` and `places` arguments of a change of an appointment's
+/// locations, each null when absent: the locations it gets are known once
+/// the appointment is read ([appointmentLocations]).
+typedef _LocationsChange = ({
+  List<PlannerCalendar>? rooms,
+  List<String>? places,
+});
 
 Future<CallToolResult> _edit(
   SmartschoolSession session,
   Map<String, Object?> arguments,
 ) async {
   final id = PlannedElementRef.parse(arguments['id']);
+  final appointment = id.type == PlannedElementType.meeting;
+  final toDo = id.type == PlannedElementType.toDo;
   if (id.type != PlannedElementType.lesson &&
-      id.type != PlannedElementType.assignment) {
+      id.type != PlannedElementType.assignment &&
+      !appointment &&
+      !toDo) {
     final what = id.type == PlannedElementType.placeholder
         ? 'an empty lesson hour, which has no name or info: fill it with '
               'plan_lesson'
         : 'a ${id.typeName}';
     throw ToolError(
-      'id must be a lesson or an assignment of your own planner; $id is '
-      '$what. Nothing was sent.',
+      'id must be a lesson, an assignment, an appointment or a to-do of your '
+      'own planner; $id is $what. Nothing was sent.',
     );
   }
+  final kind = switch (id.type) {
+    PlannedElementType.lesson => 'a lesson',
+    PlannedElementType.assignment => 'an assignment',
+    PlannedElementType.toDo => 'a to-do',
+    _ => 'an appointment',
+  };
+  final rooms = roomsArgument(arguments['rooms']);
+  final places = placesArgument(arguments['places']);
   final changes = <_Field, Object>{
     for (final field in [_Field.name, _Field.publicInfo, _Field.privateInfo])
       if (arguments[field.argument] case final String text)
         field: field == _Field.name ? text.trim() : plainTextToHtml(text),
     _Field.goals: ?goalsArgument(arguments['goals']),
+    if (arguments['from'] != null || arguments['until'] != null)
+      _Field.period: ownPeriodArguments(arguments),
+    if (rooms != null || places != null)
+      _Field.locations: (rooms: rooms, places: places),
   };
   if (changes.isEmpty) {
     throw const ToolError(
       'Nothing to change: pass at least one of name, public_info, '
-      'private_info and goals. Nothing was sent.',
+      'private_info and goals, or for an appointment from and until, rooms '
+      'and places. Nothing was sent.',
     );
   }
   if (changes.containsKey(_Field.goals) &&
       id.type != PlannedElementType.lesson) {
     throw ToolError(
-      'goals are for a lesson only; $id is an assignment, whose goals this '
-      'server does not change. Nothing was sent.',
+      'goals are for a lesson only; $id is $kind, whose goals this server '
+      'does not change. Nothing was sent.',
+    );
+  }
+  if (appointment && changes.containsKey(_Field.privateInfo)) {
+    throw ToolError(
+      'private_info is not for an appointment, which has no private info; '
+      '$id is an appointment. Its one info is public_info, which whoever '
+      'sees the appointment reads. Nothing was sent.',
+    );
+  }
+  if (toDo && changes.containsKey(_Field.privateInfo)) {
+    throw ToolError(
+      'private_info is not for a to-do, which has no private info; $id is a '
+      'to-do. Its one info is public_info. Nothing was sent.',
+    );
+  }
+  if (!appointment &&
+      (changes.containsKey(_Field.period) ||
+          changes.containsKey(_Field.locations))) {
+    throw ToolError(
+      'from, until, rooms and places are for an appointment only; $id is '
+      '$kind, whose time and rooms this server does not change. Nothing was '
+      'sent.',
     );
   }
   if (changes[_Field.name] == '') {
@@ -201,6 +329,16 @@ Future<CallToolResult> _edit(
           stored: before!.goals ?? const [],
         );
         goalsChecked = true;
+      }
+      // The locations the appointment gets, from those it had before the
+      // first change: once, before anything is sent.
+      if (changes[_Field.locations] case final _LocationsChange change) {
+        changes[_Field.locations] = await appointmentLocations(
+          planner,
+          rooms: change.rooms,
+          places: change.places,
+          current: before!.locations,
+        );
       }
       for (final MapEntry(key: field, :value) in changes.entries) {
         sending = field;

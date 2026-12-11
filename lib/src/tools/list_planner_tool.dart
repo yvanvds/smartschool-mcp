@@ -17,11 +17,13 @@ const maxPlannerLines = 200;
 /// The kinds of element `list_planner` can be limited to (its `types`): one
 /// for each kind the planner tools name and count ([PlannedElementKind]).
 ///
-/// The planner itself is asked only for lessons, assignments and empty
-/// lesson hours ([plannerType]). The other kinds are kept here from every
-/// type read: asking the planner for `planned-meetings`,
-/// `planned-lesson-free-days` or the planned lesson clusters and their
-/// moments (#196) was never tried live (#103).
+/// The planner itself is asked only for lessons, assignments, empty lesson
+/// hours and to-do's ([plannerType]; for the to-do's, `planned-to-dos`, the
+/// request of the library's `getToDos`, tried live in dartschool#267). The
+/// other kinds are kept here from every type read: asking the planner for
+/// `planned-meetings` (the appointments), `planned-lesson-free-days` or the
+/// planned lesson clusters and their moments (#196) was never tried live
+/// (#103).
 enum PlannerKind {
   lessons('lessons', PlannedElementKind.lesson, askPlanner: true),
   assignments('assignments', PlannedElementKind.assignment, askPlanner: true),
@@ -35,7 +37,10 @@ enum PlannerKind {
     'lesson_cluster_moments',
     PlannedElementKind.lessonClusterMoment,
   ),
-  meetings('meetings', PlannedElementKind.meeting),
+  appointments('appointments', PlannedElementKind.appointment),
+
+  /// The own to-do's (#238), done or not.
+  todos('todos', PlannedElementKind.toDo, askPlanner: true),
   lessonFreeDays('lesson_free_days', PlannedElementKind.lessonFreeDay),
 
   /// Every type the tool does not name, also one the library does not know.
@@ -86,10 +91,14 @@ ServerTool listPlannerTool(
         'lesson; lesson cluster moment, a lesson hour of a lesson cluster '
         'planned for the class, with the name and id of the planned lesson '
         'cluster (plan_lesson_cluster); planned lesson cluster; '
-        'meeting, such as a class council; lesson-free day, such as '
-        'a holiday, which can run over several days; or the planner\'s name '
-        'of another type, such as planned-excursions), the name, course, '
-        'classes, who planned it, the room, and the id for '
+        'appointment, an own one (plan_appointment) or one others planned '
+        'with you in it, such as a class council, marked "(private)" when '
+        'it is hidden from others who may see the planner; to-do, an own '
+        'task (plan_todo), marked "(done)" when it is done; lesson-free day, '
+        'such as a holiday, which can run over several days; or the '
+        'planner\'s name of another type, such as planned-excursions), the '
+        'name, course, classes, who planned it, the rooms and places (a '
+        'place is a free text, not a room of the school), and the id for '
         'read_planned_element. A class planner holds the elements of '
         'everyone who teaches the class: each '
         'of their timetable hours shows as an empty lesson hour until a '
@@ -123,9 +132,11 @@ ServerTool listPlannerTool(
               'empty_lesson_hours (hours of the timetable without a lesson), '
               'lesson_clusters (planned lesson clusters), '
               'lesson_cluster_moments (the lesson hours of a planned lesson '
-              'cluster), meetings (such as class councils), lesson_free_days (such as '
-              'holidays) and/or other (every kind not named here, such as '
-              'excursions). Default: all.',
+              'cluster), appointments (own ones, and others\' such as class '
+              'councils), todos (your own to-do\'s, done or not), '
+              'lesson_free_days (such as holidays) and/or other '
+              '(every kind not named here, such as excursions). Default: '
+              'all.',
           values: [for (final kind in PlannerKind.values) kind.argument],
           minItems: 1,
         ),
@@ -153,8 +164,9 @@ Future<CallToolResult> _list(
     now: now,
   );
   final kinds = _kinds(arguments['types']);
-  // The planner filters on lessons, assignments and empty lesson hours. Any
-  // other kind needs every type, and is kept here (formatPlannerList).
+  // The planner filters on lessons, assignments, empty lesson hours and
+  // to-do's. Any other kind needs every type, and is kept here
+  // (formatPlannerList).
   final types = kinds == null || kinds.any((kind) => kind.plannerType == null)
       ? null
       : {for (final kind in kinds) kind.plannerType!};
@@ -341,7 +353,7 @@ const unnamedPlannerNote =
     'you expected elements, check the planner id with search_planners.';
 
 /// What `list_planner` answers: a header with the planner, the period and
-/// the counts by kind ([PlannedElementKind]: a meeting counts as a meeting,
+/// the counts by kind ([PlannedElementKind]: an appointment counts as one,
 /// not as other), then the [elements] of [kinds] per day, at most
 /// [maxPlannerLines].
 ///

@@ -380,6 +380,9 @@ class FakePlannedElement {
     this.users = const [],
     this.courses = const [],
     this.rooms = const [],
+    this.places = const [],
+    this.privacy,
+    this.resolved = false,
     this.assignmentType,
     this.publicInfo = '',
     this.privateInfo = '',
@@ -423,6 +426,19 @@ class FakePlannedElement {
   final List<FakePlannerUser> users;
   final List<FakePlannerCourse> courses;
   final List<FakePlannerRoom> rooms;
+
+  /// The text locations (#237, dartschool#268): free texts such as
+  /// `Sporthal`, which the planner gives before the rooms, each as
+  /// `{"type":"text","text","platformId","platformName"}`.
+  final List<String> places;
+
+  /// The privacy of an appointment (`standard` or `private`); null for one
+  /// gives `standard`. Only an appointment has one.
+  final String? privacy;
+
+  /// Whether a to-do is done (`resolvedStatus` `resolved`, dartschool#267);
+  /// only a to-do's JSON carries it.
+  final bool resolved;
   final FakeAssignmentType? assignmentType;
 
   /// HTML, as the planner keeps it.
@@ -455,6 +471,12 @@ class FakePlannedElement {
   String get ref => '$type/$platformId/$id';
 
   bool get _isAssignment => type == 'planned-assignments';
+
+  /// Whether it is an appointment (`planned-meetings`, #237).
+  bool get _isMeeting => type == 'planned-meetings';
+
+  /// Whether it is an own to-do (`planned-to-dos`, #238).
+  bool get _isToDo => type == 'planned-to-dos';
 
   /// Whether the fake's own account organises it.
   bool get isOwn => organisers.any((user) => user.id == fakePlannerMe);
@@ -498,33 +520,69 @@ class FakePlannedElement {
         'canUserEdit': isOwn,
       },
       'planned-lesson-cluster-moments' => {'canUserTrash': false},
+      // As dartschool's captures of an own appointment (#266, #268).
+      'planned-meetings' => {
+        'canUserTrash': isOwn,
+        'canUserDelete': isOwn,
+        'canUserEdit': isOwn,
+        'canUserChangePublicInfo': isOwn,
+        'canUserReplace': false,
+        'canUserReschedule': isOwn,
+        'canUserChangeLocations': isOwn,
+        'canUserChangePrivacy': isOwn,
+        'canUserRename': isOwn,
+        'canUserChangeIcon': isOwn,
+      },
+      // As dartschool's captures of an own to-do (#267): the list does not
+      // give canUserRename, the detail does.
+      'planned-to-dos' => {
+        'canUserTrash': isOwn,
+        'canUserDelete': isOwn,
+        'canUserEdit': isOwn,
+        'canUserChangePublicInfo': isOwn,
+        'canUserReplace': false,
+        'canUserReschedule': isOwn,
+        'canUserPin': isOwn,
+        'canUserResolve': isOwn,
+        'canUserChangeUserColor': true,
+      },
       _ => {'canUserEdit': isOwn},
     },
     ...capabilities,
     'canUserSeeProperties': {'id': true, 'name': true},
   };
 
-  /// This element with the [name], [publicInfo], [privateInfo] and [goals]
-  /// given changed, as an edit of the planner leaves it.
+  /// This element with the [name], [publicInfo], [privateInfo], [goals],
+  /// period ([from], [to], [wholeDay]), [rooms] and [places] given changed,
+  /// as an edit of the planner leaves it.
   FakePlannedElement withChanges({
     String? name,
     String? publicInfo,
     String? privateInfo,
     List<Map<String, String>>? goals,
+    String? from,
+    String? to,
+    bool? wholeDay,
+    List<FakePlannerRoom>? rooms,
+    List<String>? places,
+    bool? resolved,
   }) => FakePlannedElement(
     id: id,
     type: type,
-    from: from,
-    to: to,
+    from: from ?? this.from,
+    to: to ?? this.to,
     name: name ?? this.name,
     platformId: platformId,
-    wholeDay: wholeDay,
+    wholeDay: wholeDay ?? this.wholeDay,
     deadline: deadline,
     organisers: organisers,
     groups: groups,
     users: users,
     courses: courses,
-    rooms: rooms,
+    rooms: rooms ?? this.rooms,
+    places: places ?? this.places,
+    privacy: privacy,
+    resolved: resolved ?? this.resolved,
     assignmentType: assignmentType,
     publicInfo: publicInfo ?? this.publicInfo,
     privateInfo: privateInfo ?? this.privateInfo,
@@ -576,95 +634,184 @@ class FakePlannedElement {
   bool overlaps(DateTime start, DateTime end) =>
       !DateTime.parse(from).isAfter(end) && !DateTime.parse(to).isBefore(start);
 
-  Map<String, Object?> listJson() => {
+  Map<String, Object?> listJson() => _isToDo
+      ? _toDoJson(detail: false)
+      : {
+          'id': id,
+          'platformId': platformId,
+          'name': ?name,
+          if (assignmentType case final type?) 'assignmentType': type.toJson(),
+          'period': {
+            'dateTimeFrom': from,
+            'dateTimeTo': to,
+            'wholeDay': wholeDay,
+            'deadline': deadline,
+          },
+          'organisers': {
+            'users': [for (final user in organisers) user.toJson()],
+            'groups': <Object?>[],
+          },
+          'participants': {
+            'users': [for (final user in users) user.toJson()],
+            'groups': [for (final group in groups) group.toJson()],
+            'userRoles': userRoles,
+            'groupFilters': {
+              'filters': <Object?>[],
+              'additionalUsers': <Object?>[],
+            },
+          },
+          'plannedElementType': type,
+          'isParticipant': false,
+          'capabilities': capabilityJson(),
+          'onlineSession': null,
+          if (_isAssignment) 'resolvedStatus': 'unresolved',
+          if (name != null)
+            'icon': switch (type) {
+              'planned-assignments' => 'flags_red_yellow',
+              'planned-meetings' => 'businesspeople2',
+              _ => 'document_observation',
+            },
+          // What dartschool's captures of an own appointment add (#266, #268):
+          // the calendars of its organisers, no one else, no repeats.
+          if (_isMeeting) ...{
+            'privacy': privacy ?? 'standard',
+            'calendars': [
+              for (final user in organisers)
+                {'type': 'user', 'userId': user.id, 'color': 'violet-200'},
+            ],
+            'extraOrganisers': {
+              'users': [for (final user in organisers) user.toJson()],
+            },
+            'extraParticipants': {'users': <Object?>[]},
+            'inviteStatuses': <Object?>[],
+            'repeatOptions': null,
+            'reservations': <Object?>[],
+          },
+          'courses': [for (final course in courses) course.toJson()],
+          // The text locations first, as the planner answers them (#268).
+          'locations': [
+            for (final place in places)
+              {
+                'type': 'text',
+                'text': place,
+                'platformId': 4069,
+                'platformName': 'Springfield Academy',
+              },
+            for (final room in rooms) room.toJson(),
+          ],
+          'sort': '${from.replaceAll(RegExp(r'\D'), '').substring(0, 14)}_$id',
+          'unconfirmed': false,
+          'pinned': false,
+          'color': 'aqua-200',
+          ...listExtra,
+        };
+
+  /// A to-do in the shape of dartschool's captures (#267): the list form
+  /// ([detail] false) and the detail, which adds its public info (a to-do
+  /// has no other), its weblinks, attachments, reservations and reminders,
+  /// and the capability to rename it. A to-do has no participants, courses,
+  /// locations, calendars or privacy; its user is its only organiser.
+  Map<String, Object?> _toDoJson({required bool detail}) => {
     'id': id,
     'platformId': platformId,
+    if (detail) 'linkedPlannedElement': null,
     'name': ?name,
-    if (assignmentType case final type?) 'assignmentType': type.toJson(),
+    'icon': 'icon_fill_flag',
+    'color': 'tangerine-500',
+    if (detail) 'publicInfo': publicInfo,
     'period': {
       'dateTimeFrom': from,
       'dateTimeTo': to,
       'wholeDay': wholeDay,
-      'deadline': deadline,
+      'deadline': false,
     },
     'organisers': {
       'users': [for (final user in organisers) user.toJson()],
       'groups': <Object?>[],
     },
-    'participants': {
-      'users': [for (final user in users) user.toJson()],
-      'groups': [for (final group in groups) group.toJson()],
-      'userRoles': userRoles,
-      'groupFilters': {'filters': <Object?>[], 'additionalUsers': <Object?>[]},
+    if (detail) ...{
+      'attachments': <Object?>[],
+      'weblinks': <Object?>[],
+      'reservations': <Object?>[],
+    },
+    'capabilities': {
+      ...capabilityJson(),
+      if (detail) ...{
+        'canUserRename': isOwn,
+        'canUserChangeIcon': isOwn,
+        'canUserLinkToDo': false,
+      } else
+        'canUserRestoreFromTrash': false,
+      ...capabilities,
     },
     'plannedElementType': type,
-    'isParticipant': false,
-    'capabilities': capabilityJson(),
-    'onlineSession': null,
-    if (_isAssignment) 'resolvedStatus': 'unresolved',
-    if (name != null)
-      'icon': _isAssignment ? 'flags_red_yellow' : 'document_observation',
-    'courses': [for (final course in courses) course.toJson()],
-    'locations': [for (final room in rooms) room.toJson()],
-    'sort': '${from.replaceAll(RegExp(r'\D'), '').substring(0, 14)}_$id',
+    'resolvedStatus': resolved ? 'resolved' : 'unresolved',
+    'sort':
+        '${from.replaceAll(RegExp(r'\D'), '').substring(0, 14)}_2__'
+        '${name ?? ''}',
     'unconfirmed': false,
     'pinned': false,
-    'color': 'aqua-200',
+    if (detail) 'reminders': <Object?>[],
     ...listExtra,
+    if (detail) ...detailExtra,
   };
 
-  Map<String, Object?> detailJson() => {
-    ...listJson(),
-    'info': privateInfo,
-    'privateInfo': privateInfo,
-    'publicInfo': publicInfo,
-    'miniDBItems': <Object?>[],
-    'labels': [
-      for (final (index, text) in labels.indexed)
-        {
-          'identifier': '4069_d0000000-0000-4000-8000-00000000000$index',
-          'type': 'platform',
-          'text': text,
-          'color': 'aqua',
-          'isVisible': true,
-          'id': '4069_d0000000-0000-4000-8000-00000000000$index',
-        },
-    ],
-    // The shape dartschool saw live for yvanvds/dartschool#98: the file
-    // name is `fileName`, not `name`.
-    'attachments': [
-      for (final (index, name) in attachments.indexed)
-        {
-          'id': 'f0000000-0000-4000-8000-00000000003$index',
-          'fileName': name,
-          'fileSize': 48213,
-          'mimeType': 'application/pdf',
-          'visibility': {'option': 'always', 'daysAfterEnd': null},
-        },
-    ],
-    'weblinks': [
-      for (final (index, (name, url)) in weblinks.indexed)
-        {
-          'id': 'e0000000-0000-4000-8000-00000000002$index',
-          'name': name,
-          'url': url,
-          'icon': 'earth',
-          'visibility': {'option': 'always', 'daysAfterEnd': null},
-        },
-    ],
-    'courseLinks': <Object?>[],
-    'goals': goals,
-    'reminders': <Object?>[],
-    if (_isAssignment) ...{
-      'uploadFolder': null,
-      'isAnnounced': isAnnounced ?? false,
-      'visibility': {'afterDate': ?visibleFrom},
-      'hasLinkedEvaluation': hasLinkedEvaluation,
-      'linkedEvaluation': null,
-      'dateCreated': visibleFrom ?? from,
-    },
-    ...detailExtra,
-  };
+  Map<String, Object?> detailJson() => _isToDo
+      ? _toDoJson(detail: true)
+      : {
+          ...listJson(),
+          // An appointment's info follows its public info, and it has no private
+          // info (dartschool#266).
+          'info': _isMeeting ? publicInfo : privateInfo,
+          if (!_isMeeting) 'privateInfo': privateInfo,
+          'publicInfo': publicInfo,
+          'miniDBItems': <Object?>[],
+          'labels': [
+            for (final (index, text) in labels.indexed)
+              {
+                'identifier': '4069_d0000000-0000-4000-8000-00000000000$index',
+                'type': 'platform',
+                'text': text,
+                'color': 'aqua',
+                'isVisible': true,
+                'id': '4069_d0000000-0000-4000-8000-00000000000$index',
+              },
+          ],
+          // The shape dartschool saw live for yvanvds/dartschool#98: the file
+          // name is `fileName`, not `name`.
+          'attachments': [
+            for (final (index, name) in attachments.indexed)
+              {
+                'id': 'f0000000-0000-4000-8000-00000000003$index',
+                'fileName': name,
+                'fileSize': 48213,
+                'mimeType': 'application/pdf',
+                'visibility': {'option': 'always', 'daysAfterEnd': null},
+              },
+          ],
+          'weblinks': [
+            for (final (index, (name, url)) in weblinks.indexed)
+              {
+                'id': 'e0000000-0000-4000-8000-00000000002$index',
+                'name': name,
+                'url': url,
+                'icon': 'earth',
+                'visibility': {'option': 'always', 'daysAfterEnd': null},
+              },
+          ],
+          'courseLinks': <Object?>[],
+          'goals': goals,
+          'reminders': <Object?>[],
+          if (_isAssignment) ...{
+            'uploadFolder': null,
+            'isAnnounced': isAnnounced ?? false,
+            'visibility': {'afterDate': ?visibleFrom},
+            'hasLinkedEvaluation': hasLinkedEvaluation,
+            'linkedEvaluation': null,
+            'dateCreated': visibleFrom ?? from,
+          },
+          ...detailExtra,
+        };
 }
 
 /// When pupils see a weblink or an attachment of a lesfiche, as the module
@@ -1114,7 +1261,11 @@ class FakePlannerHit {
 /// - `POST /planner/api/v1/{plannedElementType}/{platformId}/{id}/trash`
 ///   (dartschool#89, no body): moves the element to the planner's [trash],
 ///   as [trashElement] does, and answers `200` with `[]`, as live; its
-///   detail is then `404`.
+///   detail is then `404`;
+/// - `POST /planner/api/v1/planned-to-dos/` (dartschool#267): makes an own
+///   to-do in the own planner ([_createToDo]); `POST
+///   .../planned-to-dos/{platformId}/{id}/resolve` and `.../unresolve` (no
+///   body) mark it as done and not done ([_resolve]).
 ///
 /// And the writes of the Lesfiches module of dartschool#129, as dartschool's
 /// captures show them (`test/lesson_content_write_test.dart` there), of a
@@ -1636,6 +1787,28 @@ class FakePlanner {
           ),
         ['planned-assignments', 'blanco'] => _createAssignment(options.data),
         ['planned-lesson-clusters', ''] => _planCluster(options.data),
+        ['planned-meetings', ''] => _createMeeting(options.data),
+        ['planned-to-dos', ''] => _createToDo(options.data),
+        [
+          final type,
+          final platform,
+          final id,
+          final action && ('resolve' || 'unresolve'),
+        ] =>
+          _resolve(
+            '$type/$platform/${Uri.decodeComponent(id)}',
+            action,
+            options.data,
+          ),
+        [final type, final platform, final id, 'reschedule'] => _reschedule(
+          '$type/$platform/${Uri.decodeComponent(id)}',
+          options.data,
+        ),
+        [final type, final platform, final id, 'change-locations'] =>
+          _changeLocations(
+            '$type/$platform/${Uri.decodeComponent(id)}',
+            options.data,
+          ),
         ['planned-lesson-clusters', 'list'] => _listClusters(options.data),
         [final type, final platform, final id, 'trash'] => _trash(
           '$type/$platform/${Uri.decodeComponent(id)}',
@@ -2533,6 +2706,318 @@ class FakePlanner {
       }.toList(),
     );
     return _json(jsonEncode(assignment.detailJson()), status: 201);
+  }
+
+  /// The room of the fake with the id [id] (any case): one of an element
+  /// added, or one the search finds (a hit of [FakePlannerHit.room]); null
+  /// for one the fake does not know.
+  FakePlannerRoom? _room(Object? id) {
+    if (id is! String) return null;
+    final key = id.toLowerCase();
+    for (final room in rooms.values) {
+      if (room.id.toLowerCase() == key) return room;
+    }
+    for (final hit in hits) {
+      final origin = hit.json['origin'] as Map;
+      final identifier = hit.json['identifier'] as Map;
+      if (identifier['type'] == 'mini-db-2' &&
+          '${origin['itemId']}'.toLowerCase() == key) {
+        return FakePlannerRoom(origin['itemId'] as String, hit.name);
+      }
+    }
+    return null;
+  }
+
+  /// The rooms and places of [locations], the `locations` of a write of an
+  /// appointment, as the library sends them (#268): a room as `{"id",
+  /// "platformId", "platformlName", "type": "mini-db-item"}` (the planner's
+  /// web client's spelling), a place as `{"text", "type": "text"}`. Null
+  /// for anything else, or a room the fake does not know, which the fake
+  /// answers with `400` (made up).
+  (List<FakePlannerRoom>, List<String>)? _locations(Object? locations) {
+    if (locations is! List) return null;
+    final rooms = <FakePlannerRoom>[];
+    final places = <String>[];
+    for (final location in locations) {
+      if (location is! Map) return null;
+      final keys = location.keys.toSet();
+      if (location['type'] == 'text') {
+        final text = location['text'];
+        if (keys.length != 2 ||
+            text is! String ||
+            text.trim().isEmpty ||
+            text.length > 255) {
+          return null;
+        }
+        places.add(text);
+        continue;
+      }
+      final room = _room(location['id']);
+      if (location['type'] != 'mini-db-item' ||
+          !keys.containsAll(['id', 'platformId', 'platformlName']) ||
+          keys.length != 4 ||
+          location['platformId'] != 4069 ||
+          location['platformlName'] is! String ||
+          room == null) {
+        return null;
+      }
+      rooms.add(room);
+    }
+    return (rooms, places);
+  }
+
+  /// The period of a write of an appointment, `{"dateTimeFrom",
+  /// "dateTimeTo", "wholeDay"}`, as the planner keeps it: a whole day at its
+  /// own hours, `08:00` on the first day to `08:30` on the last, as live
+  /// (dartschool#266). Null for another shape, or an end not after the
+  /// start.
+  ({String from, String to, bool wholeDay})? _meetingPeriod(Object? period) {
+    if (period is! Map ||
+        period.keys.toSet().difference({
+          'dateTimeFrom',
+          'dateTimeTo',
+          'wholeDay',
+        }).isNotEmpty) {
+      return null;
+    }
+    final fromText = period['dateTimeFrom'];
+    final toText = period['dateTimeTo'];
+    final wholeDay = period['wholeDay'];
+    if (fromText is! String || toText is! String || wholeDay is! bool) {
+      return null;
+    }
+    final from = DateTime.tryParse(fromText)?.toLocal();
+    final to = DateTime.tryParse(toText)?.toLocal();
+    if (from == null || to == null || !to.isAfter(from)) return null;
+    if (!wholeDay) return (from: fromText, to: toText, wholeDay: false);
+    return (
+      from: plannerTime(from.year, from.month, from.day, 8),
+      to: plannerTime(to.year, to.month, to.day, 8, 30),
+      wholeDay: true,
+    );
+  }
+
+  /// The create of an own appointment (`POST planned-meetings/`, #237),
+  /// as the planner made it live (dartschool#266, #268): the body exactly
+  /// as the library sends it, else `400` (made up); the appointment of the
+  /// fake's own account, in its own planner and in that of each room, the
+  /// whole day at the planner's own hours; `201` with it.
+  ResponseBody _createMeeting(Object? data) {
+    if (data is! Map) return _badRequest();
+    const keys = {
+      'organisers',
+      'participants',
+      'courses',
+      'period',
+      'repeatOptions',
+      'name',
+      'publicInfo',
+      'icon',
+      'weblinks',
+      'locations',
+      'reservations',
+      'calendars',
+      'extraParticipants',
+      'privacy',
+    };
+    bool isEmpty(Object? value) =>
+        (value is Map && value.isEmpty) || (value is List && value.isEmpty);
+    final participants = data['participants'];
+    final calendars = data['calendars'];
+    final extraParticipants = data['extraParticipants'];
+    final period = _meetingPeriod(data['period']);
+    final locations = _locations(data['locations']);
+    final name = data['name'];
+    final icon = data['icon'];
+    final publicInfo = data['publicInfo'];
+    final privacy = data['privacy'];
+    if (data.keys.toSet().length != keys.length ||
+        !data.keys.toSet().containsAll(keys) ||
+        !isEmpty(data['organisers']) ||
+        participants is! Map ||
+        participants.length != 3 ||
+        ![
+          'groups',
+          'users',
+          'userRoles',
+        ].every((key) => isEmpty(participants[key])) ||
+        !isEmpty(data['courses']) ||
+        !isEmpty(data['repeatOptions']) ||
+        !isEmpty(data['weblinks']) ||
+        !isEmpty(data['reservations']) ||
+        calendars is! List ||
+        calendars.length != 1 ||
+        calendars.single is! Map ||
+        (calendars.single as Map)['type'] != 'user' ||
+        (calendars.single as Map)['userId'] != fakePlannerMe ||
+        extraParticipants is! Map ||
+        extraParticipants.length != 1 ||
+        !isEmpty(extraParticipants['users']) ||
+        period == null ||
+        locations == null ||
+        name is! String ||
+        name.trim().isEmpty ||
+        icon is! String ||
+        icon.isEmpty ||
+        publicInfo is! String ||
+        (privacy != 'standard' && privacy != 'private')) {
+      return _badRequest();
+    }
+    final (rooms, places) = locations;
+    final appointment = FakePlannedElement(
+      id: _newId('4000'),
+      type: 'planned-meetings',
+      name: name,
+      from: period.from,
+      to: period.to,
+      wholeDay: period.wholeDay,
+      organisers: const [FakePlannerUser.me],
+      rooms: rooms,
+      places: places,
+      privacy: privacy as String,
+      publicInfo: publicInfo,
+    );
+    add(
+      appointment,
+      calendars: [
+        'user/$fakePlannerMe',
+        for (final room in rooms) room.planner,
+      ],
+    );
+    return _json(jsonEncode(appointment.detailJson()), status: 201);
+  }
+
+  /// The move of the appointment [ref] to another period (`POST
+  /// .../reschedule` with `{"period": ...}`, dartschool#266): `200` with it,
+  /// the whole day at the planner's own hours; `400` for another body (made
+  /// up).
+  ResponseBody _reschedule(String ref, Object? data) {
+    final element = elements[ref];
+    if (element == null) return _notFound();
+    if (data is! Map || data.length != 1) return _badRequest();
+    final period = _meetingPeriod(data['period']);
+    if (period == null) return _badRequest();
+    final changed = element.withChanges(
+      from: period.from,
+      to: period.to,
+      wholeDay: period.wholeDay,
+    );
+    _replace(element, changed);
+    return _json(jsonEncode(changed.detailJson()));
+  }
+
+  /// The change of the locations of the appointment [ref] (`POST
+  /// .../change-locations` with `{"locations": [...]}`, dartschool#268):
+  /// `200` with it, in the planner of each of its rooms and no longer in
+  /// that of a room taken away, as live; `400` for another body or a room
+  /// the fake does not know (made up).
+  ResponseBody _changeLocations(String ref, Object? data) {
+    final element = elements[ref];
+    if (element == null) return _notFound();
+    if (data is! Map || data.length != 1) return _badRequest();
+    final locations = _locations(data['locations']);
+    if (locations == null) return _badRequest();
+    final (rooms, places) = locations;
+    final changed = element.withChanges(rooms: rooms, places: places);
+    _replace(element, changed);
+    for (final room in element.rooms) {
+      if (!rooms.any((kept) => kept.id == room.id)) {
+        calendars[room.planner]?.remove(changed);
+      }
+    }
+    for (final room in rooms) {
+      final listed = calendars.putIfAbsent(room.planner, () => []);
+      if (!listed.contains(changed)) listed.add(changed);
+    }
+    return _json(jsonEncode(changed.detailJson()));
+  }
+
+  /// The create of an own to-do (`POST planned-to-dos/`, #238), as the
+  /// planner made it live (dartschool#267): the body exactly as the library
+  /// sends it, else `400` (made up); the to-do of the fake's own account, in
+  /// its own planner, in the period as sent (a whole day from `00:00:00` of
+  /// the first day to `23:59:59` of the last, which the planner keeps), not
+  /// done; `201` with it.
+  ResponseBody _createToDo(Object? data) {
+    if (data is! Map) return _badRequest();
+    const keys = {
+      'organisers',
+      'participants',
+      'courses',
+      'period',
+      'name',
+      'publicInfo',
+      'icon',
+      'color',
+      'weblinks',
+      'reservations',
+    };
+    bool isEmpty(Object? value) =>
+        (value is Map && value.isEmpty) || (value is List && value.isEmpty);
+    final participants = data['participants'];
+    final period = data['period'];
+    final name = data['name'];
+    final icon = data['icon'];
+    final color = data['color'];
+    final publicInfo = data['publicInfo'];
+    if (data.keys.toSet().length != keys.length ||
+        !data.keys.toSet().containsAll(keys) ||
+        !isEmpty(data['organisers']) ||
+        participants is! Map ||
+        participants.length != 3 ||
+        ![
+          'groups',
+          'users',
+          'userRoles',
+        ].every((key) => isEmpty(participants[key])) ||
+        !isEmpty(data['courses']) ||
+        !isEmpty(data['weblinks']) ||
+        !isEmpty(data['reservations']) ||
+        period is! Map ||
+        period.length != 3 ||
+        name is! String ||
+        name.trim().isEmpty ||
+        icon is! String ||
+        icon.isEmpty ||
+        color is! String ||
+        !RegExp(r'^[A-Za-z]+-\d+$').hasMatch(color) ||
+        publicInfo is! String) {
+      return _badRequest();
+    }
+    final fromText = period['dateTimeFrom'];
+    final toText = period['dateTimeTo'];
+    final wholeDay = period['wholeDay'];
+    if (fromText is! String || toText is! String || wholeDay is! bool) {
+      return _badRequest();
+    }
+    final from = DateTime.tryParse(fromText);
+    final to = DateTime.tryParse(toText);
+    if (from == null || to == null || !to.isAfter(from)) return _badRequest();
+    final toDo = FakePlannedElement(
+      id: _newId('4000'),
+      type: 'planned-to-dos',
+      name: name,
+      from: fromText,
+      to: toText,
+      wholeDay: wholeDay,
+      organisers: const [FakePlannerUser.me],
+      publicInfo: publicInfo,
+    );
+    add(toDo, calendars: ['user/$fakePlannerMe']);
+    return _json(jsonEncode(toDo.detailJson()), status: 201);
+  }
+
+  /// The mark of the to-do [ref] as done ([action] `resolve`) or not done
+  /// (`unresolve`), without a body (dartschool#267): `200` with it, also
+  /// when it is in that state already, as live; `400` for a body or an
+  /// element that is not a to-do (made up).
+  ResponseBody _resolve(String ref, String action, Object? data) {
+    final element = elements[ref];
+    if (element == null) return _notFound();
+    if (data != null || !element._isToDo) return _badRequest();
+    final changed = element.withChanges(resolved: action == 'resolve');
+    _replace(element, changed);
+    return _json(jsonEncode(changed.detailJson()));
   }
 
   ResponseBody _trash(String ref) {

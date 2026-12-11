@@ -143,7 +143,8 @@ void main() {
             'empty_lesson_hours',
             'lesson_clusters',
             'lesson_cluster_moments',
-            'meetings',
+            'appointments',
+            'todos',
             'lesson_free_days',
             'other',
           ],
@@ -162,15 +163,19 @@ void main() {
       expect(
         listTool.description,
         contains(
-          'meeting, such as a class council; lesson-free day, such as a '
-          'holiday, which can run over several days; or the planner\'s name '
-          'of another type',
+          'appointment, an own one (plan_appointment) or one others planned '
+          'with you in it, such as a class council, marked "(private)" when '
+          'it is hidden from others who may see the planner; to-do, an own '
+          'task (plan_todo), marked "(done)" when it is done; lesson-free day, '
+          'such as a holiday, which can run over several days; or the '
+          'planner\'s name of another type',
         ),
       );
       expect(
         (listTool.inputSchema.properties!['types']! as Map)['description'],
         contains(
-          'meetings (such as class councils), lesson_free_days (such as '
+          'appointments (own ones, and others\' such as class councils), '
+          'todos (your own to-do\'s, done or not), lesson_free_days (such as '
           'holidays) and/or other (every kind not named here, such as '
           'excursions)',
         ),
@@ -708,8 +713,8 @@ void main() {
       ]);
     });
 
-    group('names meetings and lesson-free days, counts them by kind (#94), '
-        'and takes them in types (#103)', () {
+    group('names appointments and lesson-free days, counts them by kind '
+        '(#94, #237), and takes them in types (#103)', () {
       // The shapes of the live listing of #71, in the user's own planner,
       // next to its elements of the captures.
       setUp(() {
@@ -718,26 +723,26 @@ void main() {
         }
       });
 
-      test('a lesson-free day of a week on the day it starts, and a '
-          'meeting', () async {
+      test('a lesson-free day of a week on the day it starts, and an '
+          'appointment', () async {
         final text = await list({'from': '2026-11-02', 'until': '2026-11-09'});
         expect(
           text,
           'Planner: your own planner (me), from Monday 2026-11-02 to Monday '
-          '2026-11-09: 2 elements (1 meeting, 1 lesson-free day).\n'
+          '2026-11-09: 2 elements (1 appointment, 1 lesson-free day).\n'
           'Monday 2026-11-02\n'
           '- whole day until 2026-11-08 | lesson-free day | Herfstvakantie | '
           'Iedereen | id planned-lesson-free-days/4069/'
           'e0000000-0000-4000-8000-0000000000b2\n'
           'Monday 2026-11-09\n'
-          '- 12:00–12:45 | meeting | BKR 6A1 | by Piet Peeters | room '
+          '- 12:00–12:45 | appointment | BKR 6A1 | by Piet Peeters | room '
           'vergaderzaal | id '
           'planned-meetings/4069/e0000000-0000-4000-8000-0000000000b1',
         );
       });
 
       test('after the kinds named before, with the plural for two '
-          'meetings', () async {
+          'appointments', () async {
         planner.add(
           fakeMeeting.inSameHour(
             id: 'e0000000-0000-4000-8000-0000000000b3',
@@ -752,33 +757,33 @@ void main() {
         expect(
           text.split('\n').first,
           'Planner: your own planner (me), from Monday 2026-11-02 to Friday '
-          '2026-11-20: 4 elements (1 empty lesson hour, 2 meetings, 1 '
+          '2026-11-20: 4 elements (1 empty lesson hour, 2 appointments, 1 '
           'lesson-free day).',
         );
         expect(
           text,
           contains(
-            '- 12:00–12:45 | meeting | Personeelsvergadering | by Piet '
+            '- 12:00–12:45 | appointment | Personeelsvergadering | by Piet '
             'Peeters | room vergaderzaal |',
           ),
         );
       });
 
-      test('lists only meetings for types meetings, and only lesson-free '
-          'days for lesson_free_days, kept from every type read: the planner '
-          'is not asked for them (#103)', () async {
-        final meetings = await list({
+      test('lists only appointments for types appointments, and only '
+          'lesson-free days for lesson_free_days, kept from every type read: '
+          'the planner is not asked for them (#103)', () async {
+        final appointments = await list({
           'from': '2026-11-02',
           'until': '2026-11-20',
-          'types': ['meetings'],
+          'types': ['appointments'],
         });
         expect(planner.calendarQueries.single, isNot(contains('types')));
         expect(
-          meetings,
+          appointments,
           'Planner: your own planner (me), from Monday 2026-11-02 to Friday '
-          '2026-11-20 (only meetings): 1 element (1 meeting).\n'
+          '2026-11-20 (only appointments): 1 element (1 appointment).\n'
           'Monday 2026-11-09\n'
-          '- 12:00–12:45 | meeting | BKR 6A1 | by Piet Peeters | room '
+          '- 12:00–12:45 | appointment | BKR 6A1 | by Piet Peeters | room '
           'vergaderzaal | id '
           'planned-meetings/4069/e0000000-0000-4000-8000-0000000000b1',
         );
@@ -803,7 +808,7 @@ void main() {
       });
 
       test('keeps under other only the kinds the tool does not name, no '
-          'meetings or lesson-free days (#103)', () async {
+          'appointments or lesson-free days (#103)', () async {
         planner.add(
           fakeMeeting.inSameHour(
             id: 'e0000000-0000-4000-8000-0000000000b4',
@@ -833,27 +838,27 @@ void main() {
       });
 
       test('reads every type when one of the kinds is kept here, as for '
-          'lessons and meetings, and asks the planner for the types when '
+          'lessons and appointments, and asks the planner for the types when '
           'none is (#103)', () async {
         final text = await list({
           'from': '2026-10-05',
           'until': '2026-11-20',
-          'types': ['lessons', 'meetings'],
+          'types': ['lessons', 'appointments'],
         });
         // Never planned-meetings, which was never tried live: the lessons
-        // and the meetings are both kept here.
+        // and the appointments are both kept here.
         expect(planner.calendarQueries.single, isNot(contains('types')));
         expect(
           text,
           'Planner: your own planner (me), from Monday 2026-10-05 to Friday '
-          '2026-11-20 (only lessons, meetings): 2 elements (1 lesson, 1 '
-          'meeting).\n'
+          '2026-11-20 (only lessons, appointments): 2 elements (1 lesson, 1 '
+          'appointment).\n'
           'Monday 2026-10-05\n'
           '- 10:20–11:10 | lesson | Lussen: for en while | informatica | '
           '6A1, 6A2 | room 101 | id '
           'planned-lessons/4069/e0000000-0000-4000-8000-000000000007\n'
           'Monday 2026-11-09\n'
-          '- 12:00–12:45 | meeting | BKR 6A1 | by Piet Peeters | room '
+          '- 12:00–12:45 | appointment | BKR 6A1 | by Piet Peeters | room '
           'vergaderzaal | id '
           'planned-meetings/4069/e0000000-0000-4000-8000-0000000000b1',
         );
@@ -936,7 +941,8 @@ void main() {
           'empty_lesson_hours',
           'lesson_clusters',
           'lesson_cluster_moments',
-          'meetings',
+          'appointments',
+          'todos',
           'lesson_free_days',
           'other',
         ]);
@@ -1113,7 +1119,7 @@ void main() {
         'Course: biologie\n'
         'Classes: 6A1, 6A2\n'
         'Organised by: Wim Willems\n'
-        'Room: 103\n'
+        'Room: 103 (${fakeRoom103.planner})\n'
         'Labels: JAAR 6, TRIMESTER 1\n'
         'Attachments:\n'
         '- hoofdstuk4.pdf | visible to pupils: always\n'
@@ -1146,7 +1152,7 @@ void main() {
         'Course: Nederlands\n'
         'Classes: 6A1\n'
         'Organised by: Piet Peeters\n'
-        'Room: 102\n'
+        'Room: 102 (${fakeRoom102.planner})\n'
         'Visible to pupils from: 2026-09-26 10:50\n'
         'Announced: no\n'
         'Status: unresolved\n'
@@ -1171,11 +1177,11 @@ void main() {
         'Course: informatica\n'
         'Classes: 6A1, 6A2\n'
         'Organised by: Jan Peeters\n'
-        'Room: 101',
+        'Room: 101 (${fakeRoom101.planner})',
       );
     });
 
-    test('names a meeting and a lesson-free day (#94)', () async {
+    test('names an appointment and a lesson-free day (#94, #237)', () async {
       for (final element in [fakeMeeting, fakeLessonFreeDay]) {
         planner.add(element, calendars: ['user/$fakePlannerMe']);
       }
@@ -1185,13 +1191,16 @@ void main() {
         startsWith(
           'Planner element '
           'planned-meetings/4069/e0000000-0000-4000-8000-0000000000b1\n'
-          'Kind: meeting\n'
+          'Kind: appointment\n'
           'Name: BKR 6A1\n'
           'When: Monday 2026-11-09 12:00–12:45\n'
           'Organised by: Piet Peeters\n'
-          'Room: vergaderzaal\n'
+          'Room: vergaderzaal (${fakeMeetingRoom.planner})\n'
+          'Privacy: standard (everyone who can see the planners it is in '
+          'sees it)\n'
           '\n'
-          'Public info',
+          'Info:\n'
+          '(none)',
         ),
       );
       expect(

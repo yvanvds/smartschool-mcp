@@ -141,9 +141,17 @@ enum PlannedElementKind {
     PlannedElementType.lessonClusterMoment,
   ),
 
-  /// A meeting, such as a class council (`planned-meetings`, seen live in
-  /// #71).
-  meeting('meeting', 'meetings', PlannedElementType.meeting),
+  /// An appointment (`planned-meetings`, "Afspraak" in the planner's `+`
+  /// menu): an own one, such as `plan_appointment` adds (#237), or one that
+  /// others plan with the user in it, such as a class council (seen live in
+  /// #71). [formatElementKind] marks a private one.
+  appointment('appointment', 'appointments', PlannedElementType.meeting),
+
+  /// An own to-do (`planned-to-dos`, "Eigen to-do" in the planner's `+`
+  /// menu), such as `plan_todo` adds (#238): a task of the user's, shown in
+  /// the planner's to-do column on its day. [formatElementKind] marks a done
+  /// one.
+  toDo('to-do', "to-do's", PlannedElementType.toDo),
 
   /// A lesson-free day, such as a holiday (`planned-lesson-free-days`, seen
   /// live in #71). One element can run over several days: the autumn
@@ -172,12 +180,14 @@ enum PlannedElementKind {
     orElse: () => other,
   );
 
-  /// `1 meeting`, `2 meetings`.
+  /// `1 appointment`, `2 appointments`.
   String count(int count) => '$count ${count == 1 ? singular : plural}';
 }
 
 /// What [element] is: `lesson`, `assignment KO Kleine Overhoring` (with its
-/// type), `empty lesson hour`, `meeting`, `lesson-free day`, or the
+/// type), `empty lesson hour`, `appointment` (`appointment (private)` for a
+/// private one, [PlannedElement.isPrivate]), `to-do` (`to-do (done)` for a
+/// done one, [PlannedElement.isResolved]), `lesson-free day`, or the
 /// planner's name of any other type (`planned-school-activities`).
 String formatElementKind(PlannedElement element) =>
     switch (PlannedElementKind.of(element)) {
@@ -185,6 +195,10 @@ String formatElementKind(PlannedElement element) =>
         'assignment',
         if (element.assignmentType case final type?) formatAssignmentType(type),
       ].where((part) => part.isNotEmpty).join(' '),
+      PlannedElementKind.appointment =>
+        element.isPrivate ?? false ? 'appointment (private)' : 'appointment',
+      PlannedElementKind.toDo =>
+        element.isResolved ?? false ? 'to-do (done)' : 'to-do',
       PlannedElementKind.other => element.typeName,
       final kind => kind.singular,
     };
@@ -220,15 +234,41 @@ String elementClasses(PlannedElement element) =>
 String elementOrganisers(PlannedElement element) =>
     _names(element.organiserUsers, (user) => user.name);
 
-/// The rooms of [element]: `room 101`, `rooms 101, 102`, or null for none.
-String? elementRooms(PlannedElement element) {
-  final rooms = _names(element.locations, (location) => location.title);
-  if (rooms.isEmpty) return null;
-  return '${element.locations.length == 1 ? 'room' : 'rooms'} $rooms';
+/// The rooms of [element], rooms of the school with a planner of their own
+/// (not its places, [elementPlaces]), by their titles.
+List<String> elementRooms(PlannedElement element) => [
+  for (final location in element.locations)
+    if (!location.isText && location.title.trim().isNotEmpty)
+      location.title.trim(),
+];
+
+/// The places of [element]: its text locations ([PlannerLocation.isText],
+/// dartschool#268), a free text the planner's location picker takes
+/// instead of a room (such as `Sporthal`), which has no planner of its own.
+List<String> elementPlaces(PlannedElement element) => [
+  for (final location in element.locations)
+    if (location.isText && location.title.trim().isNotEmpty)
+      location.title.trim(),
+];
+
+/// Where [element] takes place: `room 101`, `rooms 101, 102`, `place
+/// Sporthal`, `room 101, place Sporthal`, or null for none. A place is a
+/// free text, not a room ([elementPlaces]).
+String? elementLocations(PlannedElement element) {
+  String named(String one, List<String> names) =>
+      '${names.length == 1 ? one : '${one}s'} ${names.join(', ')}';
+  final rooms = elementRooms(element);
+  final places = elementPlaces(element);
+  final parts = [
+    if (rooms.isNotEmpty) named('room', rooms),
+    if (places.isNotEmpty) named('place', places),
+  ];
+  return parts.isEmpty ? null : parts.join(', ');
 }
 
 /// One line describing [element]: time, kind, name, course, classes, by
-/// whom (the organisers, leaving out [ownUserId]), rooms and id.
+/// whom (the organisers, leaving out [ownUserId]), rooms and places
+/// ([elementLocations]) and id.
 ///
 /// For example `10:20–11:10 | lesson | Erfelijkheid | biologie | 6A1, 6A2 |
 /// by Wim Willems | room 103 | id planned-lessons/4069/e0000000-…`. An empty
@@ -249,7 +289,7 @@ String formatElementLine(PlannedElement element, {String? ownUserId}) {
     if (elementClasses(element) case final classes when classes.isNotEmpty)
       classes,
     if (organisers.isNotEmpty) 'by $organisers',
-    ?elementRooms(element),
+    ?elementLocations(element),
     'id ${PlannedElementRef.of(element)}',
   ].join(' | ');
 }
@@ -344,9 +384,12 @@ String? plannerName(
         ...element.organiserUsers,
         ...element.participantUsers,
       ].where((user) => user.id == calendar.id).firstOrNull?.name,
+      // A place (a text location) has no planner: its calendar throws.
       PlannerCalendarType.location =>
         element.locations
-            .where((location) => location.calendar == calendar)
+            .where(
+              (location) => !location.isText && location.calendar == calendar,
+            )
             .firstOrNull
             ?.title,
     };
@@ -365,11 +408,43 @@ String plannerInfoText(String html) {
       'characters.]';
 }
 
-/// [detail] as text: what its list line says, one field per line, then its
-/// labels, its attachments and weblinks (one line each, with when pupils
-/// see it: [formatPlannerVisibility]), with [goals] its learning goals as
-/// the goal selector names them ([formatNamedGoals], #186: `Goals: none`
-/// only for a lesson), and its public and private info as plain text.
+/// Whether an element of [type] has one info, without pupils or a private
+/// info: an appointment (dartschool#266), whose `info` follows its public
+/// info, and a to-do (dartschool#267), which has only a public info.
+/// [formatElementDetail] shows it as its `Info`, not as what pupils see.
+bool hasSingleInfo(PlannedElementType type) =>
+    type == PlannedElementType.meeting || type == PlannedElementType.toDo;
+
+/// Whether [element], a to-do, is done ([PlannedElement.isResolved]), as
+/// `read_planned_element` says it: `yes` or `no`; null for an element that
+/// is not a to-do, or a to-do without a status.
+String? formatToDoDone(PlannedElement element) =>
+    element.type != PlannedElementType.toDo
+    ? null
+    : switch (element.isResolved) {
+        true => 'yes',
+        false => 'no',
+        null => null,
+      };
+
+/// [element]'s privacy (an appointment's, [PlannedElement.isPrivate]), as
+/// `read_planned_element` explains it; null for an element without one.
+String? formatPlannerPrivacy(PlannedElement element) =>
+    switch (element.isPrivate) {
+      true => 'private (hidden from others who can see the planners it is in)',
+      false => 'standard (everyone who can see the planners it is in sees it)',
+      null => null,
+    };
+
+/// [detail] as text: what its list line says, one field per line (its
+/// rooms and its places apart, [elementRooms] and [elementPlaces], the
+/// privacy of an appointment, [formatPlannerPrivacy], and whether a to-do is
+/// done, [formatToDoDone]), then its labels, its attachments and weblinks
+/// (one line each, with when pupils see it: [formatPlannerVisibility]), with
+/// [goals] its learning goals as the goal selector names them
+/// ([formatNamedGoals], #186: `Goals: none` only for a lesson), and its
+/// public and private info as plain text (an appointment and a to-do their
+/// one info, [hasSingleInfo]).
 ///
 /// What `read_planned_element` answers (with [goals]), and what the planner
 /// writes give back (without: they do not name them).
@@ -377,6 +452,11 @@ String formatElementDetail(PlannedElementDetail detail, {NamedGoals? goals}) {
   final placeholder = detail.type == PlannedElementType.placeholder;
   final assignment = detail.type == PlannedElementType.assignment;
   final moment = detail.type == PlannedElementType.lessonClusterMoment;
+  final rooms = [
+    for (final location in detail.locations)
+      if (!location.isText) _roomWithPlanner(location),
+  ];
+  final places = elementPlaces(detail);
   final plannedClusters = detail.plannedLessonClusters ?? const [];
   final organisers = elementOrganisers(detail);
   final people = _names(detail.participantUsers, (user) => user.name);
@@ -420,9 +500,12 @@ String formatElementDetail(PlannedElementDetail detail, {NamedGoals? goals}) {
       'Classes: $classes',
     if (people.isNotEmpty) 'People: $people',
     if (organisers.isNotEmpty) 'Organised by: $organisers',
-    if (_names(detail.locations, (location) => location.title) case final rooms
-        when rooms.isNotEmpty)
-      '${detail.locations.length == 1 ? 'Room' : 'Rooms'}: $rooms',
+    if (rooms.isNotEmpty)
+      '${rooms.length == 1 ? 'Room' : 'Rooms'}: ${rooms.join(', ')}',
+    if (places.isNotEmpty)
+      '${places.length == 1 ? 'Place' : 'Places'}: ${places.join(', ')}',
+    if (formatPlannerPrivacy(detail) case final privacy?) 'Privacy: $privacy',
+    if (formatToDoDone(detail) case final done?) 'Done: $done',
     if (assignment) ...[
       if (detail.visibleFrom case final visible?)
         'Visible to pupils from: ${formatPlannerTime(visible)}',
@@ -463,7 +546,11 @@ String formatElementDetail(PlannedElementDetail detail, {NamedGoals? goals}) {
     if (goals != null &&
         (goals.refs.isNotEmpty || detail.type == PlannedElementType.lesson))
       ...formatNamedGoals(goals),
-    if (!placeholder) ...[
+    if (hasSingleInfo(detail.type)) ...[
+      '',
+      'Info:',
+      info(detail.publicInfo),
+    ] else if (!placeholder) ...[
       '',
       'Public info (what pupils see):',
       info(detail.publicInfo),
@@ -473,6 +560,19 @@ String formatElementDetail(PlannedElementDetail detail, {NamedGoals? goals}) {
       info(detail.privateInfo),
     ],
   ].join('\n');
+}
+
+/// [room], a room of an element, as `read_planned_element` names it: its
+/// title and its planner id, which `list_planner` and an appointment's
+/// `rooms` take, like `101 (location/4069_<id>)`; by its title only when
+/// its id makes no planner id.
+String _roomWithPlanner(PlannerLocation room) {
+  final title = room.title.trim().isEmpty ? '(no name)' : room.title.trim();
+  try {
+    return '$title (${formatPlannerId(room.calendar)})';
+  } on ArgumentError {
+    return title;
+  }
 }
 
 /// When pupils see an attachment or a weblink of [element] ([visibility]),

@@ -257,11 +257,12 @@ const myGroupNothingSent = 'Nothing was sent.';
 ///
 /// The library's errors before the write went out become [ToolError]s that
 /// end in [nothingDone]: an [ArgumentError] (the library refused the write
-/// before sending it: a blank name, or one another own group has, which
-/// the tools check first themselves), and the errors of [myGroupsToolError]
-/// (a read before the save that Smartschool answered with something the
-/// library cannot use). A [ToolError] of [action] itself (a check before
-/// sending) is thrown as it is, and so is a
+/// before sending it: a blank name, or one another own group has; for the
+/// members, a co-account, yvanvds/dartschool#256, or a person of another
+/// school; the tools check each first themselves), and the errors of
+/// [myGroupsToolError] (a read before the save that Smartschool answered
+/// with something the library cannot use). A [ToolError] of [action]
+/// itself (a check before sending) is thrown as it is, and so is a
 /// [SmartschoolMyGroupSaveUnconfirmedError]: the write went out, and may or
 /// may not have been made ([myGroupWriteNotConfirmed]). Login and
 /// connection failures stay [SmartschoolProblem]s.

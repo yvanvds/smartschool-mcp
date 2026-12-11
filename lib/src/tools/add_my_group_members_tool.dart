@@ -17,10 +17,14 @@ import 'server_tool.dart';
 /// [RecipientRequest]): nothing is changed when one does not name exactly
 /// one person, and the result then lists who Smartschool finds. Only people
 /// of the own school, by their own account: the library refuses a person of
-/// another school of the school group (not tried), and adds a co-account
-/// as the pupil's own account (yvanvds/dartschool#256), so the tool refuses
-/// both itself, in plain words. Someone who is a member already is
-/// reported, not sent.
+/// another school of the school group (not tried), and a co-account (a
+/// parent's account of a pupil, yvanvds/dartschool#256), which has the
+/// pupil's user id and platform, all that Smartschool's member picker takes:
+/// it would add the pupil in its place. The tool refuses both itself, before
+/// anything is sent, in words that say what to pass instead (#234); should
+/// one still reach the library, its refusal comes through
+/// [withMyGroupWrite] as a refusal before sending. Someone who is a member
+/// already is reported, not sent.
 ///
 /// Marked destructive, as the other writes of the server are, for Claude
 /// Desktop and Codex to ask approval; not idempotent, as #233 marks both
@@ -37,7 +41,9 @@ ServerTool addMyGroupMembersTool(SmartschoolSession session) => ServerTool(
         'Adds people to one of the user\'s own groups in Smartschool ("Mijn '
         'groepen"), by its id from list_my_groups: people of the user\'s own '
         'school, by their own account (not a co-account, not a group or a '
-        'class). Before calling this tool, look up every person with '
+        'class). A co-account, a parent\'s account of a pupil, cannot be '
+        'added: Smartschool would add the pupil in its place. Before calling '
+        'this tool, look up every person with '
         'search_recipients, show the user the group and every person to add '
         '(the names as search_recipients lists them, with their class), and '
         'only call this tool after the user has explicitly confirmed it. '
@@ -211,6 +217,12 @@ Future<CallToolResult> _add(
 /// [request] when it can name a person to add; throws a [ToolError], before
 /// anything is sent, when it names a group, a co-account or a person of
 /// another school of the school group.
+///
+/// The library refuses a person of another school and a co-account too
+/// (an `ArgumentError` of `addMembers`; for a co-account since
+/// yvanvds/dartschool#256), but only once the list, the searches and the
+/// members page were read, and in words for a developer; this refusal sends
+/// nothing and says what to pass.
 RecipientRequest _addable(RecipientRequest request) {
   final text = '"${request.text}"';
   if (request.group) {
@@ -222,10 +234,12 @@ RecipientRequest _addable(RecipientRequest request) {
   }
   if (request.coaccount != 0) {
     throw ToolError(
-      '$text names a co-account (the account of a parent): the server adds '
-      'people to an own group by their own account only, as adding a '
-      'co-account was not tried in Smartschool. Pass the person\'s own '
-      'account, like "Sven Lamber (user 146)", or leave them out. '
+      '$text names a co-account (a parent\'s account of a pupil), which '
+      'cannot be added to an own group: Smartschool\'s member picker takes a '
+      'person by user id and platform only, which a co-account shares with '
+      'the pupil\'s own account, so it would add the pupil in its place. '
+      'Leave it out, and tell the user. Pass the pupil\'s own account, like '
+      '"Sven Lamber (user 146)", only if the user meant the pupil. '
       '$myGroupNothingSent',
     );
   }
@@ -246,8 +260,9 @@ RecipientRequest _addable(RecipientRequest request) {
 /// account's setting "Toon personen van andere scholen".
 ///
 /// A request matches the people the search finds by their own account only
-/// (a co-account has the pupil's user id, and the library would add the
-/// pupil, yvanvds/dartschool#256); a group never. Throws a [ToolError] that
+/// (`userLT` 0): a pupil's co-accounts carry the pupil's name, so a name
+/// alone would name them too, and the library refuses a co-account
+/// (yvanvds/dartschool#256); a group never. Throws a [ToolError] that
 /// lists every request that names no such person, or several, with who the
 /// search does find, and every person it names of another school of the
 /// school group, or of a school Smartschool does not say.

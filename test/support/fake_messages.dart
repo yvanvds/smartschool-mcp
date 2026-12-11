@@ -92,27 +92,42 @@ class FakeRecipient {
   /// [id] is given (for a second user with the same name). With a [school],
   /// a person of another school of the school group, on its own [platform],
   /// whom the search finds only with the option "Toon personen van andere
-  /// scholen" on ([FakeMailbox.otherSchools]).
+  /// scholen" on ([FakeMailbox.otherSchools]). With a [coaccount] number,
+  /// one of that person's co-accounts (a parent's account of a pupil), which
+  /// the search gives with the person's name, user id and platform, its
+  /// number as `userLT` and its [coaccountName].
   const FakeRecipient.user(
     this.name, {
     this.id,
     this.className,
     this.school,
     this.platform,
+    this.coaccount = 0,
+    this.coaccountName,
   }) : isGroup = false,
        description = null,
-       assert((school == null) == (platform == null));
+       assert((school == null) == (platform == null)),
+       assert((coaccount == 0) == (coaccountName == null));
 
   /// A group, such as a class.
   const FakeRecipient.group(this.name, {required int this.id, this.description})
     : isGroup = true,
       className = null,
       school = null,
-      platform = null;
+      platform = null,
+      coaccount = 0,
+      coaccountName = null;
 
   final String name;
   final int? id;
   final bool isGroup;
+
+  /// For a co-account: its number (`userLT` 1 or 2); 0 for a person's own
+  /// account.
+  final int coaccount;
+
+  /// For a co-account: who it is (`coaccountname`, like `Moeder`).
+  final String? coaccountName;
 
   /// For a person of another school: the name of that school, which the
   /// search gives as `schoolname` and `ssPlName`.
@@ -453,19 +468,23 @@ class FakeMailbox {
       _userIds.entries.firstWhere((entry) => entry.value == id).key;
 
   /// The user of the [directory] whom the search gives the user id [id]
-  /// and the platform [platform], if any; gives no user an id.
+  /// and the platform [platform], if any; gives no user an id. That is the
+  /// person's own account: their co-accounts have the same two.
   FakeRecipient? searchedUser(int id, int platform) => directory
       .where(
         (r) =>
             !r.isGroup &&
+            r.coaccount == 0 &&
             (r.id ?? _userIds[r.name]) == id &&
             (r.platform ?? platformId) == platform,
       )
       .firstOrNull;
 
-  /// The user of the [directory] with [id], when it was given one.
-  FakeRecipient? _directoryUser(int id) =>
-      directory.where((r) => !r.isGroup && r.id == id).firstOrNull;
+  /// The user of the [directory] with [id], when it was given one: the
+  /// person's own account.
+  FakeRecipient? _directoryUser(int id) => directory
+      .where((r) => !r.isGroup && r.coaccount == 0 && r.id == id)
+      .firstOrNull;
 
   int _idOf(FakeRecipient recipient) => recipient.id ?? userId(recipient.name);
 
@@ -1067,8 +1086,9 @@ ${spans(bcc, '3')}
             '<value>${_escape(user.name)}</value><selectable>on</selectable>'
             '<ssID>${user.platform ?? platformId}</ssID>'
             '${element('ssPlName', user.school ?? (otherSchools ? ownSchool : null))}'
-            '<userLT>0</userLT>'
-            '<coaccountname />${element('classname', user.className)}'
+            '<userLT>${user.coaccount}</userLT>'
+            '${element('coaccountname', user.coaccountName)}'
+            '${element('classname', user.className)}'
             '<schoolname>${_escape(user.school ?? ownSchool)}</schoolname>'
             '<picture>https://userpicture20.smartschool.be/User/x</picture>'
             '</user>',

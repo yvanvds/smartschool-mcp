@@ -2,7 +2,6 @@ import 'package:dart_mcp/server.dart';
 import 'package:flutter_smartschool/flutter_smartschool.dart';
 
 import '../planner/planner_access.dart';
-import '../planner/planner_format.dart';
 import '../planner/planner_writes.dart';
 import '../session.dart';
 import 'server_tool.dart';
@@ -80,38 +79,12 @@ Future<CallToolResult> _trash(
     );
   }
 
-  PlannedElementDetail? assignment;
-  try {
-    await withPlannerWrite(session, (planner) async {
-      final read = assignment = await id.read(planner);
-      await planner.trashAssignment(read);
-    });
-    return CallToolResult(
-      content: [
-        TextContent(
-          text: [
-            'Moved the ${formatElementSummary(assignment!)} to the planner\'s '
-                'trash: the planner no longer has it, and pupils no longer '
-                'see it.',
-            'It can be restored from the planner\'s trash in Smartschool for '
-                '30 days; this tool cannot restore it.',
-            plannerListLagNote,
-          ].join('\n'),
-        ),
-      ],
-    );
-  } on SmartschoolPlannerSaveUnconfirmedError catch (error) {
-    return plannerWriteNotConfirmed(
-      tool: 'trash_assignment',
-      what: assignment == null
-          ? 'The assignment $id'
-          : 'The ${formatElementSummary(assignment!)}',
-      done: 'moved to the trash',
-      check:
-          'read the assignment with read_planned_element (id $id): when the '
-          'planner no longer has it, it is in the trash; when it is still '
-          'there, it was not moved',
-      error: error,
-    );
-  }
+  return trashOwnElement(
+    session,
+    tool: 'trash_assignment',
+    id: id,
+    kind: 'assignment',
+    trash: (planner, assignment) => planner.trashAssignment(assignment),
+    gone: 'pupils no longer see it',
+  );
 }
